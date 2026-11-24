@@ -65,8 +65,10 @@ const COUNT_WORDS = { 1: 'a', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'si
 // One clause per effect type; each returns null when it can't phrase the effect.
 const EFFECTS = {
   // Follow-ups that cast one ability: "Casts Retsu after using two Wind abilities".
-  // A follow-up whose Other-tab row only grants statuses to the user is described by
-  // what it grants: "Grants [125% ATB 1] after using a Lightning ability".
+  // In a Tactical status or a Crystal Force chase, a follow-up whose Other-tab row only
+  // grants statuses to the user is described by what it grants: "Grants [125% ATB 1] after
+  // using a Lightning ability". Elsewhere (Super Flash, Chain Force, Pursuit modes) the
+  // sheet names the follow-up.
   // executerCondition { isValidSaId } only limits the follow-up to while the user has
   // a status; the "removed if …" clause already says so.
   REGISTER_CHASE_ABILITY_WHEN_ABILITY_DONE: (e, ctx) => {
@@ -82,7 +84,7 @@ const EFFECTS = {
     if (limit != null && !COUNT_WORDS[limit]) return null;
     const removed = limit != null ? `, removed after triggering ${limit === 1 ? 'once' : `${COUNT_WORDS[limit]} times`}` : '';
     const after = `after using ${COUNT_WORDS[uses]} ${subject} ${uses === 1 ? 'ability' : 'abilities'}${removed}`;
-    const grants = grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId));
+    const grants = ctx.inlinesGrants ? grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId)) : null;
     return grants ? `Grants ${grants} ${after}` : `Casts ${name} ${after}`;
   },
   // "Increase ATB charge speed by x2.00"
@@ -846,9 +848,13 @@ export function describeStatus(params, ctx) {
     if (described) return described;
   }
   const clauses = [];
+  // A Crystal Force ability grants its chase; nothing in the chase's config says so, but its
+  // coded name does (CHASE_MODE_FOR_CRYSTAL_BUDDY_MODE_REM_HOLY, CHASE_MODE_FOR_CRYSTAL_FORCE_II_ZIDANE).
+  const effectCtx = { ...ctx, inlinesGrants: (params.durations ?? []).some(d => d.saId != null && ctx.statusKey?.(d.saId) === 'TACTICAL_AWAKE_MODE')
+    || /^CHASE_MODE_FOR_CRYSTAL_(BUDDY_MODE|FORCE)_/.test(ctx.selfKey ?? '') };
   for (const e of params.effects) {
     const describe = EFFECTS[nameOf(ctx.conf.STATUS_AILMENTS_PARAM_EFFECT_TYPE, e.type)];
-    const clause = describe?.(e, ctx);
+    const clause = describe?.(e, effectCtx);
     if (!clause) return null;
     clauses.push(clause);
   }

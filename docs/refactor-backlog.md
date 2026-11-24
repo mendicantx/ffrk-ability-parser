@@ -211,6 +211,10 @@ Next, largest first among the statuses the sheet is missing:
 
 These are multi-effect modes, which need per-family composition rules.
 
+**Super Flash follow-ups (open question, 2026-11-24):** Super Flash, Chain Force and Pursuit modes now name their follow-up instead of writing what it grants. Only Tactical statuses keep "Grants [X] after using …" (decisions.md, "Follow-ups that only grant statuses"). For the owner:
+- whether Rinoa (56035), Ayame (56101) and Seven (56859) should name their follow-up, as 18 of the 21 filled Super Flash rows do;
+- which wording the named form takes: "Casts X …, removed after triggering once" (7 rows), "Triggers [X] … (max 1)" (5) or "Casts [X] … (max 1)" (4).
+
 **Tactical mode-row summary (settled by the owner's style decision):** some Tactical mode rows hold a hand-written summary ("Tactical Awoken Mode & +500 ATK to user Tactical Awoken Mode: Dark Ability Boost, …"). The owner prefers the broken-out style (statuses named on the soul break row, each described in its own Status-tab row), which is what the parser produces; the parser's "Not on the Status tab" section supplies the status rows.
 
 **Hero Boost (done):** Master Mode Star Strikes now end with "increases Hero Boost level by 1", from the sub-action's `increaseLevel` on the `masterBuddyModeEnhance` level. Other level keys are left out until the sheet shows how it words them (`LEVEL_KEY_NAMES` in `ability_parser.js`).
