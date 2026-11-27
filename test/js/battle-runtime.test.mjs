@@ -35,3 +35,10 @@ test('status configs carry the game values', () => {
   assert.deepEqual(damage.abilityCondition, { anyElementIds: [conf.ELEMENT_TYPE.WIND] });
   assert.deepEqual(damage.generalValueToAbilityDamageRateMap.map(m => m.damageFactor), [130, 125, 120, 115, 110, 105]);
 });
+
+test('older-form configs (no effects/durations) are kept too', () => {
+  const debuff = statusParams[statusId('CUSTOM_ATK_DEF_M70_WITH_DURATION_SMALL_8000')];
+  assert.deepEqual(debuff.boosts, [{ paramName: 'atk', rate: -70 }, { paramName: 'def', rate: -70 }]);
+  assert.deepEqual(debuff.duration, { a: 0, b: 0, c: 8000 });
+  assert.equal(statusParams[statusId('MILKY_WAY_SONG_MODE_1')].funcMap.update, 'updateTimerDefault');
+});

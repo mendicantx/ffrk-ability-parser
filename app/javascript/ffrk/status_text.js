@@ -601,7 +601,7 @@ const DUAL_AWAKE_CLAUSES = {
 // The sheet name, from the Other-tab Source of the mode's chase ("Dual Awoken Sharpshooter
 // Mode II (Trey)"). Mode I has no chase of its own, so it borrows its Mode II partner's.
 function dualAwakeName(params, ctx, roman) {
-  const fromChases = p => p?.effects.map(e => e.chaseAbilityId ?? e.abilityId).filter(Boolean)
+  const fromChases = p => p?.effects?.map(e => e.chaseAbilityId ?? e.abilityId).filter(Boolean)
     .flatMap(id => ctx.abilitySources?.(id) ?? []).find(s => /^Dual Awoken .* Mode II? \(/.test(s));
   const own = fromChases(params);
   if (own) return own.replace(/ Mode II? \(/, ` Mode ${roman} (`);
@@ -836,6 +836,51 @@ export function describeStatusFromKey(key) {
   else return null;
   const parts = [changes.length ? statList(changes, '%') : null, critical != null ? `Critical chance =${critical}%` : null].filter(Boolean);
   const name = changes.length ? `${statList(changes, '%')}${nameSuffix}` : `${critical}% Critical${nameSuffix}`;
+  return { name, effects: parts.join(', '), defaultDuration };
+}
+
+// Older stat changes, from their game config rather than their coded name: an older-form
+// config (no `effects`) with isPrimitiveParamBoost, `boosts` [{ paramName, rate }] or
+// [{ paramName: 'critical', absolute }], and `duration` { a: 0, b: 0, c: <ms> } (c 0: the
+// ability sets it, "-") or false (unlimited, "(unlimited)" in the name). Reads like the
+// coded-name form, "ATK and DEF -70% (8s)", "10% Critical (10s)"; a template (every value 0)
+// reads "ATK and DEF +X%" with duration "-". Anything else in the config (Iron Wall's ironWallBoostRate, say)
+// leaves it to the other readers (docs/decisions.md "Simple statuses (decoder)").
+const BOOST_STATS = { atk: 'ATK', def: 'DEF', matk: 'MAG', mdef: 'RES', mnd: 'MND', acc: 'ACC', eva: 'EVA', spd: 'SPD' };
+const PARAM_BOOST_KEYS = new Set(['isCustomParam', 'isPrimitiveParamBoost', 'duration', 'boosts', 'funcMap', 'exclusive']);
+export function describeParamBoost(params) {
+  if (!params?.isPrimitiveParamBoost || params.effects || params.durations) return null;
+  if (Object.keys(params).some(k => !PARAM_BOOST_KEYS.has(k) && !/^isCustomParamOf/.test(k))) return null;
+  const f = params.funcMap ?? {};
+  if (Object.keys(f).length !== 3 || f.entry !== 'entryParamBooster' || f.update !== 'updateTimerParamBooster' || f.exit !== 'exitParamBooster') return null;
+  const d = params.duration;
+  let defaultDuration, suffix;
+  if (d === false) { defaultDuration = '-'; suffix = ' (unlimited)'; }
+  else if (d && !d.a && !d.b && Number.isFinite(d.c) && d.c % 1000 === 0) {
+    defaultDuration = d.c ? plural(d.c / 1000, 'second') : '-';
+    suffix = d.c ? ` (${d.c / 1000}s)` : '';
+  } else return null;
+  const changes = [];
+  let critical = null;
+  for (const b of params.boosts ?? []) {
+    const keys = Object.keys(b).sort().join(',');
+    if (b.paramName === 'critical' && keys === 'absolute,applyHighest,paramName' && critical == null) critical = b.absolute;
+    else if (BOOST_STATS[b.paramName] && keys === 'paramName,rate') changes.push({ stat: BOOST_STATS[b.paramName], value: b.rate });
+    else return null;
+  }
+  if (!changes.length && critical == null) return null;
+  const values = [...changes.map(c => c.value), ...(critical == null ? [] : [critical])];
+  // A template's ability sets the value and usually the duration: "-", as the coded-name form
+  // has it (2 of the 3 templates on the Status tab with a duration in their config say "-").
+  if (values.every(v => v === 0)) {
+    if (changes.length && critical != null) return null;
+    if (critical != null) return { name: 'Critical Chance X%', effects: 'Critical chance =X%', defaultDuration: '-' };
+    const text = `${joinList(changes.map(c => c.stat), 'and')} +X%`;
+    return { name: text, effects: text, defaultDuration: '-' };
+  }
+  if (values.some(v => v === 0)) return null;
+  const parts = [changes.length ? statList(changes, '%') : null, critical != null ? `Critical chance =${critical}%` : null].filter(Boolean);
+  const name = changes.length ? `${statList(changes, '%')}${suffix}` : `${critical}% Critical${suffix}`;
   return { name, effects: parts.join(', '), defaultDuration };
 }
 

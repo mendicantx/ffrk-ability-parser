@@ -1,7 +1,7 @@
 // Describes statuses from the game's config (ffrk/status_text) for both tools: builds
 // the lookups describeStatus needs from the sheets (Status, Other, Characters) and the
 // battle.js runtime's output (ffrk/battle_runtime).
-import { describeStatus } from 'ffrk/status_text';
+import { describeParamBoost, describeStatus } from 'ffrk/status_text';
 import { canonicalCharacterName, elementName, schoolName, titleCase } from 'ffrk/names';
 
 // Abilities the sheet doesn't list but statuses refer to.
@@ -72,6 +72,9 @@ export function statusDescriber({ conf, statusParams }, sheets) {
   const describe = (statusId, extra = {}) => {
     const params = statusParams[statusId];
     if (!params) return null;
+    // An older stat change (ffrk/status_text describeParamBoost) needs nothing from the sheets.
+    const boost = describeParamBoost(params);
+    if (boost) return boost;
     // Abilities shown as the placeholder, so the tools can link to adding them.
     const missing = new Set();
     const missingAbility = id => { if (id != null) missing.add(id); return MISSING_ABILITY; };
