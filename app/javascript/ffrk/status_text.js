@@ -736,6 +736,24 @@ function describeAwakeMode(params, ctx) {
 
 const titleCaseKey = key => key.toLowerCase().split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
+// Surging Power: damage +damageFactor% scaled by the user's remaining HP (battle.js adds
+// damageFactor × HP/max HP), "Provides Surging Power (Max 30%)", named "Surging Power +30% 6"
+// for turns (the tab's 282481) or "Surging Power +30% (15s)" for seconds. The duration goes
+// in Default Duration, as the tab's 650 "(Ns)" rows have it; 282481 is the only row that
+// repeats it in Effects ("… for 6 turns"). Only on its own: a Tactical one is left alone.
+function describeSurgingPower(params, ctx) {
+  if (params.effects.length !== 1) return null;
+  const e = params.effects[0];
+  if (effectName(e, ctx) !== 'INCREASE_EXECUTED_DAMAGE_BY_REMAINING_HP' || !e.damageFactor
+    || Object.keys(e).some(k => !['key', 'type', 'damageFactor'].includes(k))) return null;
+  const d = params.durations ?? [];
+  const type = d.length === 1 ? nameOf(ctx.conf.STATUS_AILMENTS_PARAM_DURATION_TYPE, d[0].type) : null;
+  const suffix = type === 'TURN' && d[0].turn ? ` ${d[0].turn}` : type === 'TIME' && d[0].time ? ` (${d[0].time / 1000}s)` : null;
+  if (!suffix) return null;
+  const durations = describeDurations(d, ctx, params.effects);
+  return { name: `Surging Power +${e.damageFactor}%${suffix}`, effects: `Provides Surging Power (Max ${e.damageFactor}%)`, defaultDuration: durations.duration };
+}
+
 // Use counters for a follow-up: "Keeps track of the number of uses of Kindred Guidance:
 // Cloud (0~2), removed after reaching 2", named "Kindred Guidance: Cloud Uses".
 function describeDoneCount(params, ctx) {
@@ -814,7 +832,7 @@ function describeLinkAssistMode(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode];
+const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they
