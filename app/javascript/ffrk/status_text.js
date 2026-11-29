@@ -751,6 +751,32 @@ function describeDoneCount(params, ctx) {
   return { name: `${ability} Uses`, effects: `Keeps track of the number of uses of ${ability} (0~${max}), removed after reaching ${max}`, defaultDuration: durations.duration };
 }
 
+// Natural Cure: <character> (ULTIMATE_AUTOLICARE_*, the Zenith soul breaks' オートリケア):
+// once, when the user's HP fall to 20%, casts a follow-up that grants to the user. The sheet
+// describes the grant (docs/decisions.md "Follow-ups described in their status"): "Grants
+// [HP Stock (3000)] and [Quick Cast 1] when HP fall below 20%, removed after triggering",
+// 15 seconds (20 of the 22 filled rows on 2026-11-28). The grant is the follow-up's
+// Other-tab Effects, or the placeholder.
+const NATURAL_CURE_KEYS = new Set(['key', 'type', 'chaseType', 'interruptPriority', 'chaseAbilityId', 'abilityOptions', 'actorCondition', 'chaseAbilityDoneCountForIsDone']);
+function describeNaturalCure(params, ctx) {
+  const prefix = 'ULTIMATE_AUTOLICARE_';
+  if (!ctx.selfKey?.startsWith(prefix) || params.effects.length !== 1) return null;
+  const e = params.effects[0];
+  if (effectName(e, ctx) !== 'REGISTER_CHASE_ABILITY_WHEN_BUDDY_HP_RATE_IS_LOW' || Object.keys(e).some(k => !NATURAL_CURE_KEYS.has(k))) return null;
+  const hp = e.actorCondition?.hpRate?.lessEqual;
+  if (hp == null || Object.keys(e.actorCondition).length !== 1 || Object.keys(e.actorCondition.hpRate).length !== 1 || e.chaseAbilityDoneCountForIsDone !== 1) return null;
+  const durations = describeDurations(params.durations, ctx, params.effects);
+  if (!durations || durations.suffixes.length) return null;
+  const effects = ctx.abilityEffects?.(e.chaseAbilityId);
+  const grants = effects ? grantsToUser(effects) : ctx.abilityName(e.chaseAbilityId);
+  if (!grants) return null;
+  return {
+    name: `Natural Cure: ${modeOwner(ctx.selfKey, prefix, ctx).character}`,
+    effects: `Grants ${grants} when HP fall below ${hp}%, removed after triggering`,
+    defaultDuration: durations.duration,
+  };
+}
+
 // Linked Assist Mode: <realm or job> (LINK_ASSIST_MODE_*), granted by Bond CSBs: once per
 // element, an ally of that realm or job dealing that element's damage makes the user cast the
 // mode's follow-up. "Casts [Link Assist: IX] when a IX ally uses an ability that deals
@@ -788,7 +814,7 @@ function describeLinkAssistMode(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode];
+const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they
