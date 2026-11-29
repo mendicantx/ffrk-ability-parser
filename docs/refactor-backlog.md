@@ -182,6 +182,11 @@ Synchro commands (2026-11-16): the Ability Parser shows a Synchro soul break's t
 - **Statuses missing from the Status sheet show coded names.** `EXTRA_BUDDY_MODE_SEYMOUR` (56777) and `CUSTOM_PARAM_MULTI_ATK_15_MATK_15_DEF_25_MDEF_25_MND_15_LARGE` (6116) aren't in the sheet, so the effects text shows the raw key. The decoder can describe the Extra Mode status; a shared `describeStatus` (sheet first, decoder fallback) in story 13 fixes this.
 
 - **Learning Mode wording differs from the sheet.** The newly decoded Learning Mode statuses use the decoder's wording ("Keeps track of Learning Mode: Aerith (Wind) level, increases damage dealt by Wind Abilities by 5/10/…%"), while the sheet says "(0~5)" and "Wind attacks deal …% more damage", and names the no-element variants with a series ("Learning Mode: Aerith (VII)"). Names match the sheet for 40 of 68, effects for 16 of 68.
+- **For the owner: Tactical ATB rows that don't match the game data** (2026-11-28; decisions.md, "Tactical ATB statuses: Quick Cycle or Follow-Up"):
+  - **55812** "Fire 125% ATB Quick Cycle (Tactical)" (row 6122) has the Coded Name `INCREASE_ATB_TIME_FACTOR_SMALL_FOR_TACTICAL_AWAKE_MODE_FIRE`. In battle.js, 55812 is `INCREASE_ATB_TIME_FACTOR_MEDIUM_3_FOR_TACTICAL_AWAKE_MODE_FIRE`, which casts 31545798 ([200% ATB 3]) and is removed after triggering once. The row seems to describe another status.
+  - **55811** "Fire, Lightning, Earth 125% ATB Quick Cycle (Tactical)" (row 6121): the game's coded name says SMALL too, but its config casts 31545797 ([200% ATB 2]) and is removed after triggering once. Possibly a developer slip, as with Gogo's mimics; worth checking in game.
+  - **56195** "Lightning 200% ATB Quick Cycle (Tactical)" is one-shot, as its Effects say; the other one-shot rows are named "… 200% ATB 2 Follow-Up (Tactical)". Rename to "Lightning 200% ATB 2 Follow-Up (Tactical)"?
+  - The one-shot rows say "removed after triggering" (5) or "removed after triggering once" (56195); the decoder writes "once". Left as it is while the Super Flash wording question is open.
 - **Gordon's SB cost reduction names its soul break by coded name** (`[SHIN_OUGI_OF_MISSION_TIME]`) because the soul break isn't found by ID; the sheet calls it "Hour of Purpose".
 
 ## Describing statuses from game data (in progress)

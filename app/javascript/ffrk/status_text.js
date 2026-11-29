@@ -198,11 +198,22 @@ const NAMES = {
   // "200% ATB 1", "Instant ATB 2", "125% ATB (Synchro)", "200% ATB" (timed)
   INCREASE_ATB_TIME_FACTOR: (e, ctx, t) => (e.atbTimeFactor == null || e.abilityCondition ? null
     : `${e.atbTimeFactor >= INSTANT_CAST ? 'Instant' : `${e.atbTimeFactor}%`} ATB${t.suffix}`),
-  // A Tactical follow-up that grants an ATB boost: "Lightning, Dark 125% ATB Quick Cycle (Tactical)"
+  // A Tactical follow-up that grants an ATB boost every time: "Lightning, Dark 125% ATB Quick
+  // Cycle (Tactical)". One removed after a number of triggers is a "Follow-Up", named with
+  // what it grants: "Ice 200% ATB 2 Follow-Up (Tactical)", "Holy 200% ATB 2, Instant Cast 2
+  // Follow-Up (Tactical)" (docs/decisions.md, "Tactical ATB statuses").
   REGISTER_CHASE_ABILITY_WHEN_ABILITY_DONE: (e, ctx, t) => {
-    const atb = /^\[((?:\d+%|Instant) ATB) \d+\]$/.exec(grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId)) ?? '');
+    const grants = grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId)) ?? '';
     const elements = elementNames(e.abilityCondition, ctx);
-    return t.tactical && atb && elements.length ? `${elements.join(', ')} ${atb[1]} Quick Cycle (Tactical)` : null;
+    if (!t.tactical || !elements.length) return null;
+    if (e.chaseAbilityDoneCountForIsDone != null) {
+      // A Tactical Chase Mode casts a Battle Strike: "Tactical Chase Mode: Cloud (Dark)".
+      if (/^CHASE_MODE_FOR_BATTLE_ATTACK_/.test(ctx.selfKey ?? '')) return null;
+      const names = [...grants.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
+      return /^(?:\d+%|Instant) ATB \d+$/.test(names[0] ?? '') ? `${elements.join(', ')} ${names.join(', ')} Follow-Up (Tactical)` : null;
+    }
+    const atb = /^\[((?:\d+%|Instant) ATB) \d+\]$/.exec(grants);
+    return atb ? `${elements.join(', ')} ${atb[1]} Quick Cycle (Tactical)` : null;
   },
   INCREASE_ELEMENT_ATK: (e, ctx, t) => t.seconds && e.level
     ? `${e.level < 0 ? 'Debuff' : 'Buff'} ${elementNames(e, ctx).join(', ')} ${Math.abs(e.level) * 10}% (${t.seconds}s)` : null,
