@@ -743,10 +743,16 @@ const titleCaseKey = key => key.toLowerCase().split('_').map(w => w.charAt(0).to
 // repeats it in Effects ("… for 6 turns"). One tied to [Tactical Awoken Mode] is named
 // "Surging Power +30% (Tactical)" and ends "removed if the character hasn't [Tactical Awoken
 // Mode]", as the decoder's other Tactical statuses that don't start with "Grants".
+// Hand of Vengeance (…_RATE) is the inverse, damage up as HP fall (battle.js adds
+// floor((1 - HP%)³ × damageFactor)), and is written the same way: "Hand of Vengeance +50%
+// (Tactical)", "Provides Hand of Vengeance (Max 50%)", the name the sheet gives it in Dark
+// Cecil's weapon skill ("Hand of Vengeance (max 50%)").
+const HP_SCALED_BOOSTS = { INCREASE_EXECUTED_DAMAGE_BY_REMAINING_HP: 'Surging Power', INCREASE_EXECUTED_DAMAGE_BY_REMAINING_HP_RATE: 'Hand of Vengeance' };
 function describeSurgingPower(params, ctx) {
   if (params.effects.length !== 1) return null;
   const e = params.effects[0];
-  if (effectName(e, ctx) !== 'INCREASE_EXECUTED_DAMAGE_BY_REMAINING_HP' || !e.damageFactor
+  const boost = HP_SCALED_BOOSTS[effectName(e, ctx)];
+  if (!boost || !e.damageFactor
     || Object.keys(e).some(k => !['key', 'type', 'damageFactor'].includes(k))) return null;
   const d = params.durations ?? [];
   const type = d.length === 1 ? nameOf(ctx.conf.STATUS_AILMENTS_PARAM_DURATION_TYPE, d[0].type) : null;
@@ -756,7 +762,7 @@ function describeSurgingPower(params, ctx) {
   const durations = describeDurations(d, ctx, params.effects);
   if (!durations) return null;
   const removal = durations.suffixes.map(({ removedUnless }) => `, removed if the character hasn't [${removedUnless}]`).join('');
-  return { name: `Surging Power +${e.damageFactor}%${suffix}`, effects: `Provides Surging Power (Max ${e.damageFactor}%)${removal}`, defaultDuration: durations.duration };
+  return { name: `${boost} +${e.damageFactor}%${suffix}`, effects: `Provides ${boost} (Max ${e.damageFactor}%)${removal}`, defaultDuration: durations.duration };
 }
 
 // Use counters for a follow-up: "Keeps track of the number of uses of Kindred Guidance:
