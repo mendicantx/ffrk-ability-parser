@@ -765,6 +765,21 @@ function describeSurgingPower(params, ctx) {
   return { name: `${boost} +${e.damageFactor}%${suffix}`, effects: `Provides ${boost} (Max ${e.damageFactor}%)${removal}`, defaultDuration: durations.duration };
 }
 
+// Soul Break Gauge +N (INCREASE_SS_POINT_WHEN_SET): adds N SB points once, when set, and
+// ends there (the effect marks itself done). "Grants 250 SB points when set", "Soul Break
+// Gauge +250", or "Removes 250 SB points when set", "Soul Break Gauge -250", as the tab's
+// rows have them (7 of 8 say "SB points"; 55215 says "soul break points").
+function describeSbGauge(params, ctx) {
+  if (params.effects.length !== 1) return null;
+  const e = params.effects[0];
+  if (effectName(e, ctx) !== 'INCREASE_SS_POINT_WHEN_SET' || !e.ssPoint
+    || Object.keys(e).some(k => !['key', 'type', 'ssPoint'].includes(k))) return null;
+  const d = params.durations ?? [];
+  if (d.length !== 1 || nameOf(ctx.conf.STATUS_AILMENTS_PARAM_DURATION_TYPE, d[0].type) !== 'UNSET_WHEN_ALL_EFFECTS_ARE_DONE') return null;
+  const n = Math.abs(e.ssPoint);
+  return { name: `Soul Break Gauge ${e.ssPoint > 0 ? '+' : '-'}${n}`, effects: `${e.ssPoint > 0 ? 'Grants' : 'Removes'} ${n} SB points when set`, defaultDuration: '-' };
+}
+
 // Use counters for a follow-up: "Keeps track of the number of uses of Kindred Guidance:
 // Cloud (0~2), removed after reaching 2", named "Kindred Guidance: Cloud Uses".
 function describeDoneCount(params, ctx) {
@@ -843,7 +858,7 @@ function describeLinkAssistMode(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower];
+const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they
