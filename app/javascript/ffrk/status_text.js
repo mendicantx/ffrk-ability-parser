@@ -858,7 +858,39 @@ function describeLinkAssistMode(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge];
+// Semi-Prime Mode: <character> (EIKON_AWAKENING_*; Clive's is plain EIKON_AWAKENING), granted
+// by the XVI characters' Glint++ and their CASB or ZSB: three stats +50%, one more effect,
+// instant cast, for 8 seconds. "DEF, MAG and RES +50%, increases the damage/healing cap by
+// 10000, instant cast speed", as all 3 filled rows read on 2026-12-01 (docs/decisions.md
+// "Semi-Prime Mode"). The middle effect is worded as on its own.
+function describeEikonAwakening(params, ctx) {
+  const m = /^EIKON_AWAKENING(?:_(.+))?$/.exec(ctx.selfKey ?? '');
+  if (!m) return null;
+  let stats = null, instant = false;
+  const others = [];
+  for (const e of params.effects) {
+    const type = effectName(e, ctx);
+    if (type === 'INCREASE_STATUS' && !stats && !e.abilityCondition) {
+      const changes = (e.statusParams ?? []).map(p => ({ stat: STAT_NAMES[p.name], value: p.rate }));
+      if (!changes.length || changes.some(c => !c.stat || !c.value)) return null;
+      stats = statList(changes, '%');
+    } else if (type === 'INCREASE_CAST_TIME_FACTOR' && !e.abilityCondition && e.castTimeFactor >= INSTANT_CAST) instant = true;
+    else {
+      const clause = EFFECTS[type]?.(e, ctx);
+      if (!clause || clause.includes('%NOUN%')) return null;
+      others.push(clause.charAt(0).toLowerCase() + clause.slice(1));
+    }
+  }
+  const durations = describeDurations(params.durations, ctx, params.effects);
+  if (!stats || !durations || durations.suffixes.length) return null;
+  return {
+    name: m[1] ? `Semi-Prime Mode: ${ctx.characterName(m[1])}` : null,
+    effects: [stats, ...others, instant ? 'instant cast speed' : null].filter(Boolean).join(', '),
+    defaultDuration: durations.duration,
+  };
+}
+
+const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they
