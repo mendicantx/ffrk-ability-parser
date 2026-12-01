@@ -890,7 +890,46 @@ function describeEikonAwakening(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
+// Chain Force Mode: <character> from a Spinning Bond soul break (CHASE_MODE_FOR_SPINNING_BOND_*):
+// casts its Guidance follow-up each time the party's Chain of an element, realm or job reaches a
+// multiple of 50, at most twice, for 15 seconds. "Casts Kindred Guidance: Xezat after a V Chain
+// reaches a count of 50 or 100, removed after triggering two times", as 68 of 71 filled rows read
+// on 2026-12-01, with "a" before a vowel as in 16 of 18 rows ("a Earth Chain") (docs/decisions.md
+// "Spinning Bond Chain Force Modes"). The name is the follow-up's character, with the element or
+// job in brackets ("Chain Force Mode: Zeid (Dark)", "Chain Force Mode: Nine (Dragoon)"), and
+// without the realm, as in 21 of the 22 realm rows ("Chain Force Mode: Xezat").
+const COMBO_GROUP = {
+  ELEMENT_TYPE: (c, ctx) => [].concat(c.elementType ?? []).map(id => ctx.element(nameOf(ctx.conf.ELEMENT_TYPE, id))),
+  SERIES:       (c, ctx) => [].concat(c.seriesId ?? c.anySeriesIds ?? []).map(id => nameOf(ctx.conf.SERIES_ID, id))
+    .sort((a, b) => (b === 'JOB') - (a === 'JOB')).map(realmName),
+  // The Status tab writes the Summoner job "Summoning" (6 rows: "Summoning Chain", "Seymour (Summoning)"; none "Summoner").
+  ABILITY_CATEGORY: (c, ctx) => [].concat(c.jobId ?? []).map(id => nameOf(ctx.conf.JOB_ID, id)).map(k => k === 'SUMMONER' ? 'Summoning' : jobName(k)),
+};
+function describeSpinningBond(params, ctx) {
+  const types = params.effects.map(e => effectName(e, ctx));
+  if (types.join() !== 'REGISTER_CHASE_ABILITY_WHEN_COMBO_THRESHOLD,COUNT_ABILITY_REGISTERED,IS_DONE_WHEN_SPECIFIC_ABILITY_REGISTERED') return null;
+  const [chase, , done] = params.effects;
+  const step = chase.comboCountStepRequiredForRegisterAbility, times = done.abilityRegisteredCountCondition?.greaterEqual;
+  if (!step || !times || Object.keys(done.abilityRegisteredCountCondition).length !== 1 || done.abilityCondition?.abilityId !== chase.chaseAbilityId) return null;
+  const kind = nameOf(ctx.conf.COMBO_CONDITION_TYPE, chase.comboCondition?.type);
+  const groups = COMBO_GROUP[kind]?.(chase.comboCondition, ctx) ?? [];
+  if (!groups.length || groups.some(g => !g)) return null;
+  const durations = describeDurations(params.durations, ctx, params.effects);
+  if (!durations || durations.suffixes.length) return null;
+  const ability = ctx.abilityName(chase.chaseAbilityId);
+  const counts = Array.from({ length: times }, (_, i) => step * (i + 1));
+  // The Other tab names a few follow-ups with the group too ("Lightning Guidance: King (Lightning)").
+  const group = groups.join('/');
+  const character = ability?.includes(': ') ? ability.split(': ')[1].replace(` (${group})`, '') : null;
+  return {
+    name: character ? `Chain Force Mode: ${character}${kind === 'SERIES' ? '' : ` (${group})`}` : null,
+    effects: `Casts ${ability} after a ${group} Chain reaches a count of ${joinList(counts.map(String), 'or')}, `
+      + `removed after triggering ${times === 1 ? 'once' : `${COUNT_WORDS[times]} times`}`,
+    defaultDuration: durations.duration,
+  };
+}
+
+const MODE_FAMILIES = [describeSpinningBond, describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they

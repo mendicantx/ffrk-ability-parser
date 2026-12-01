@@ -16,7 +16,7 @@ const FLOORS = {
   // effects: Tactical rows say [ATB_10%]; the follow-up's name is the Other tab's, ATB短縮_10%.
   // 2070 → 2069: the sheet's Crystal Force Mode: Dion row says its chase follows Crystal Force
   // abilities; the game data says Holy abilities (docs/decisions.md "Crystal Force Mode chases").
-  all:                 { names: 3149, effects: 2620 },
+  all:                 { names: 3210, effects: 2676 },
 };
 
 // Clauses the decoder always writes but many sheet rows leave out. A row matches if
