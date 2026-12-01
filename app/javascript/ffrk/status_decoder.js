@@ -315,8 +315,13 @@ export function createStatusDecoder() {
   }
 
   // ─── Chase ability name lookup ────────────────────────────────────────────────
-  function chaseAbilityName(statusKey) {
-    const id = DB.abilityIdOf['CHASE_ABILITY_FOR_' + statusKey];
+  // The follow-up a chase status casts: the ID in its game config (`id`), or the one constant
+  // its battle.js text names (`text`), or else the constant named after the status. The name
+  // can mislead: Crystal Force Mode: Steiner casts CHASE_ABILITY_FOR_ACCEL_BUDDY_MODE_STEINER
+  // (Radiant Strike: Steiner), not a CHASE_ABILITY_FOR_CRYSTAL_BUDDY_MODE_STEINER.
+  function chaseAbilityName(statusKey, { id: configId, text } = {}) {
+    const named = [...new Set([...String(text ?? '').matchAll(/ABILITY_ID_OF\.(CHASE_ABILITY_FOR_[A-Z0-9_]+)/g)].map(m => m[1]))];
+    const id = configId ?? (named.length === 1 ? DB.abilityIdOf[named[0]] : null) ?? DB.abilityIdOf['CHASE_ABILITY_FOR_' + statusKey];
     if (id == null) return null;
     if (abilityDisplayName(id) != null) return abilityDisplayName(id);
     missingAbilityIds.add(id);
@@ -477,7 +482,7 @@ export function createStatusDecoder() {
       } else if (!c.isCrystalForceAbility && !c.isCritical && subject) when = `after using ${a(subject)}`;
       if (!when) return null;
     } else return null;
-    const name = chaseAbilityName(statusKey);
+    const name = chaseAbilityName(statusKey, { id: e.chaseAbilityId });
     if (name == null) return null;
     const max = e.chaseAbilityDoneCountForIsDone != null ? ` (max ${e.chaseAbilityDoneCountForIsDone})` : '';
     return `triggers [${name}] ${when}${max}`;
@@ -538,7 +543,7 @@ export function createStatusDecoder() {
     if (fromConfig) {
       effects = `${baseEffects}, ${fromConfig}`;
     } else if (hasChase) {
-      const chaseName = chaseAbilityName(statusKey);
+      const chaseName = chaseAbilityName(statusKey, { text: args[1] });
       const chaseText  = args[1];
       const multipleM  = chaseText.match(/abilityUseCountCondition\s*:\s*\{[^}]*multiple\s*:\s*(\d+)/);
       const doneCountM = chaseText.match(/chaseAbilityDoneCountForIsDone\s*:\s*(\d+)/);
@@ -633,7 +638,7 @@ export function createStatusDecoder() {
     const condPrefix = condDesc ? `${condDesc} ` : '';
     let effects = `${condPrefix}abilities don't consume uses and have ${castSpeedLabel}, removed if user hasn't Crystal Force Mode`;
     if (hasChase) {
-      const chaseName  = chaseAbilityName(statusKey);
+      const chaseName  = chaseAbilityName(statusKey, { text: args[1] });
       const chaseText  = args[1];
       const multipleM  = chaseText.match(/abilityUseCountCondition\s*:\s*\{[^}]*multiple\s*:\s*(\d+)/);
       const doneCountM = chaseText.match(/chaseAbilityDoneCountForIsDone\s*:\s*(\d+)/);
