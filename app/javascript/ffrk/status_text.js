@@ -619,11 +619,20 @@ function dualAwakeName(params, ctx, roman) {
   const partner = ctx.selfKey.replace(/^DUAL_AWAKE_MODE_FIRST_/, 'DUAL_AWAKE_MODE_SECOND_');
   const fromPartner = partner !== ctx.selfKey && fromChases(ctx.statusParams(partner));
   if (fromPartner) return fromPartner.replace(/ Mode II? \(/, ` Mode ${roman} (`);
+  // The other mode of the pair on the Status tab: its form, so a pair reads alike
+  // ("Dual Awoken Dark Mode I (Garland II)" → "Dual Awoken Dark Mode II (Garland II)").
+  const other = ctx.selfKey.replace(/^DUAL_AWAKE_MODE_(FIRST|SECOND)_/, (_, n) => `DUAL_AWAKE_MODE_${n === 'FIRST' ? 'SECOND' : 'FIRST'}_`);
+  const otherName = /^(Dual Awoken .+ Mode) II? (\(.+\))$/.exec(ctx.statusName?.(ctx.statusId?.(other)) ?? '');
+  if (otherName) return `${otherName[1]} ${roman} ${otherName[2]}`;
   // Not on the Other tab: "DUAL_AWAKE_MODE_FIRST_BIGGS_EARTH" → "Dual Awoken Earth Mode I (Biggs)".
   const words = ctx.selfKey.replace(/^DUAL_AWAKE_MODE_(FIRST|SECOND)_/, '').split('_');
-  // A character's second Dual Awoken soul break ends in II: "(Fang v2)", the sheet's usual form.
-  const version = { II: ' v2', III: ' v3' }[words[words.length - 1]] ?? '';
-  if (version) words.pop();
+  // A character's second Dual Awoken soul break has II: "(Fang v2)", the sheet's usual form (83
+  // names, vs 11 "(Ysayle II)"). It ends the key (FANG_DRAGOON_II) or comes before the element or
+  // school (GARLAND_II_DARK, TIFA_II_MONK).
+  const at = words.length - 1 - [...words].reverse().findIndex(w => w === 'II' || w === 'III');
+  const versioned = at < words.length && at >= words.length - 2 && at > 0;
+  const version = versioned ? { II: ' v2', III: ' v3' }[words[at]] : '';
+  if (versioned) words.splice(at, 1);
   const last = words[words.length - 1];
   let subject = ELEMENT_KEYS.includes(last) ? ctx.element(last)
     : ctx.conf.ABILITY_CATEGORY_ID?.[last] != null ? ctx.category(last) : null;

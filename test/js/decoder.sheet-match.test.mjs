@@ -12,11 +12,11 @@ const FLOORS = {
   LEARNING_MODE:       { names: 59, effects: 46 },
   ULTIMATE_BUDDY_MODE: { names: 277, effects: 145 },
   LIMIT_BREAK_SOUL_DRIVE: { names: 180, effects: 112 },
-  DUAL_AWAKE_MODE:     { names: 341, effects: 187 },
+  DUAL_AWAKE_MODE:     { names: 448, effects: 187 },
   // effects: Tactical rows say [ATB_10%]; the follow-up's name is the Other tab's, ATB短縮_10%.
   // 2070 → 2069: the sheet's Crystal Force Mode: Dion row says its chase follows Crystal Force
   // abilities; the game data says Holy abilities (docs/decisions.md "Crystal Force Mode chases").
-  all:                 { names: 3211, effects: 2676 },
+  all:                 { names: 3318, effects: 2676 },
 };
 
 // Clauses the decoder always writes but many sheet rows leave out. A row matches if
