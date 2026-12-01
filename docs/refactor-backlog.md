@@ -225,6 +225,8 @@ These are multi-effect modes, which need per-family composition rules.
 
 
 
+**Crystal Force Modes written out (2026-12-01):** Freya's (55195, row 5505) Effects are blank; the decoder now writes them (decisions.md, "Crystal Force Modes written out"). Shadowsmith's (55360) row says "Prismatic abilities don't consume uses and deal 5/10/15/20/30% more damage at ability rank 1/2/3/4/5, prismatic abilities trigger 1 additional time, [DEF and RES 25% Piercing (15s)], …", but the game gives his mode only no use consumption for elemental abilities and the piercing: no boost and no repeat.
+
 **Spinning Bond Chain Force Modes (2026-12-01):** the decoder now describes them (decisions.md, "Spinning Bond Chain Force Modes"). For the owner:
 - Blank Effects, which the decoder now fills: Bartz 55033 (row 5343), Rydia 54604, Garland 55493, Orlandeau 55347, Kimahri 55393, Scott 55297, Raijin 55697. Cid (IV)'s 54606 has no row. The follow-ups of Rydia, Garland, Kimahri, Scott, Raijin and Cid (IV) aren't on the Other tab, so those show the placeholder.
 - Rows that disagree with the game: Papalymo 54456 says "after using a Fire ability", but it follows a XIV Chain (the text looks copied from Papalymo (Fire) 52216); Emperor 54790 says "after an Earth Chain reaches a count of 50 or 100, removed after triggering two times", but the game casts it once after an Earth ability; Kefka's two rows are swapped: 54924 (named Chain Force Mode: Kefka (Dark)) is the uses counter `DONE_COUNT_FOR_SPINNING_BOND_KEFKA_DARK_CHASE_MODE`, and 54925 (named Dark Guidance: Kefka Uses) is the mode; Sephiroth 52107 ends "removed after triggering" (once).

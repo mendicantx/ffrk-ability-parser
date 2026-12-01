@@ -666,6 +666,63 @@ export function createStatusDecoder() {
     };
   }
 
+  // ─── Crystal Buddy Mode h() decoder ──────────────────────────────────────────
+  // h({effects}) → a Crystal Force Mode written out effect by effect, for modes whose
+  // effects don't all share one condition (Freya: Dragoon abilities boosted, Dragoon and
+  // Dancer abilities repeated and free) or that leave some out (Shadowsmith). Each effect
+  // reads as p() and d() word it, with its own condition, in p()'s order
+  // (docs/decisions.md "Crystal Force Modes written out"):
+  //   "Dragoon/Dancer abilities don't consume uses, Dragoon abilities deal 5/10/15/20/30%
+  //   more damage at ability rank 1/2/3/4/5, Dragoon/Dancer abilities trigger 1 additional
+  //   time, [DEF and RES 25% Piercing (15s)], removed if user hasn't Crystal Force Mode"
+  // An effect it doesn't know, or a level other than p()'s and d()'s defaults, leaves it undecoded.
+  function decodeCbmH(statusKey, statusId, argsText) {
+    const listM = /^\{\s*effects\s*:\s*\[([\s\S]*)\]\s*\}$/.exec(argsText.trim());
+    if (!listM) return null;
+    const subjectOf = text => {
+      const elems = /anyElementIds\s*:\s*\[([^\]]+)\]/.exec(text);
+      if (elems) {
+        const keys = [...elems[1].matchAll(/ELEMENT_TYPE\.([A-Z_]+)/g)].map(m => m[1]);
+        return keys.length >= CBM_ALL_ELEMENTS.length ? 'Elemental' : keys.map(elementDisplayName).join('/');
+      }
+      const cats = /anyCategoryIds\s*:\s*\[([^\]]+)\]/.exec(text);
+      return cats ? [...cats[1].matchAll(/ABILITY_CATEGORY_ID\.([A-Z_]+)/g)].map(m => categoryDisplayName(m[1])).join('/') : null;
+    };
+    const found = {};
+    let chase = false;
+    for (const e of splitTopLevelArgs(listM[1])) {
+      const type = /\btype\s*:\s*\w+\.([A-Z_]+)/.exec(e)?.[1];
+      if (!type || found[type]) return null;
+      if (/^REGISTER_CHASE_ABILITY/.test(type)) { chase = true; continue; }
+      const subject = subjectOf(e);
+      if (type === 'NO_CONSUMPTION_ABILITY_NUM' && subject) found[type] = { subject };
+      else if (type === 'ABILITY_BOOST' && subject && /DAMAGE_FACTOR_MAP_TYPE\.MEDIUM\b/.test(e)) found[type] = { subject };
+      else if (type === 'REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE' && subject && /\brepeatNum\s*:\s*\d+/.test(e)) found[type] = { subject, repeat: Number(/\brepeatNum\s*:\s*(\d+)/.exec(e)[1]) };
+      else if (type === 'DEF_AND_MDEF_PENETRATION' && !/abilityCondition/.test(e) && /PENETRATION_FACTOR\.MEDIUM\b/.test(e)) found[type] = {};
+      else return null;
+    }
+    const free = found.NO_CONSUMPTION_ABILITY_NUM, boost = found.ABILITY_BOOST, seq = found.REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE;
+    const rank = 'deal 5/10/15/20/30% more damage at ability rank 1/2/3/4/5';
+    const clauses = [];
+    if (free && boost && free.subject === boost.subject) clauses.push(`${free.subject} abilities don't consume uses and ${rank}`);
+    else {
+      if (free) clauses.push(`${free.subject} abilities don't consume uses`);
+      if (boost) clauses.push(`${boost.subject} abilities ${rank}`);
+    }
+    if (seq?.repeat) clauses.push(`${seq.subject} abilities trigger ${seq.repeat} additional time${seq.repeat === 1 ? '' : 's'}`);
+    if (found.DEF_AND_MDEF_PENETRATION) clauses.push('[DEF and RES 25% Piercing (15s)]');
+    if (!clauses.length) return null;
+    clauses.push("removed if user hasn't Crystal Force Mode");
+    if (chase) {
+      const clause = cbmChaseClause(statusKey, statusId);
+      if (!clause) return null;
+      clauses.push(clause);
+    }
+    // The name as p() and d() write it.
+    const named = decodeCbmD(statusKey, statusId, '{}');
+    return { ...named, effects: clauses.join(', '), funcName: 'h (CBM)' };
+  }
+
   // ─── Tactical Awoken Mode shared helpers ──────────────────────────────────────
   // Extract char name and key-level element qualifier from a TAM status key.
   function tamCharInfo(statusKey) {
@@ -1156,6 +1213,8 @@ export function createStatusDecoder() {
     { module: CBM_MODULE, fingerprint: /\.ABILITY_BOOST,damageFactorMapType:/, decode: decodeCbmP },
     // Crystal Force Mode: cast-time factor + no consumption.
     { module: CBM_MODULE, fingerprint: /\.INCREASE_CAST_TIME_FACTOR,castTimeFactor:\w+\.castTimeFactor,abilityCondition:\w+\},\{key:2,type:\w+\.NO_CONSUMPTION_ABILITY_NUM/, decode: decodeCbmD },
+    // Crystal Force Mode written out effect by effect: h({effects}).
+    { module: CBM_MODULE, fingerprint: /option\(\{effects:\[\]\},\w+\)/, decode: decodeCbmH },
     // Tactical Awoken Mode: chase ability (the plain variant, without battle-attack chases).
     { module: TAM_MODULE, fingerprint: /chaseAbilityId:\w+\.CHASE_ABILITY_FOR_[A-Z_]+,flightDuration:/, decode: decodeTamV },
     // Tactical Awoken Mode: DEF/RES piercing.

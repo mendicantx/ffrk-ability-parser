@@ -468,6 +468,13 @@ The XVI characters' Eikon Awakening statuses (`EIKON_AWAKENING`, Clive's, and `E
 
 With the 2026-12-01 data, the decoder's text matches 59 of the 73 described rows, and decoder.sheet-match rose to 3210 names and 2676 effects (from 3149 and 2620); coverage of statuses missing from the tab rose from 712 to 724.
 
+### Crystal Force Modes written out (2026-12-01, a contributor's choice; not yet reviewed by the owner)
+Most Crystal Force Modes are built by one of two battle.js helpers: `p` (an ability boost, a repeat, no use consumption and piercing, all with one condition) and `d` (cast speed and no use consumption). Two are written out effect by effect with the module's plain helper `h`, and didn't decode: Freya (55195), whose boost is for Dragoon abilities while the rest are for Dragoon and Dancer abilities, and Shadowsmith (55360), which has only no use consumption for elemental abilities and piercing. The decoder now words each effect as for `p` and `d`, with its own condition, in `p`'s order, joining the first two only when their conditions match:
+- Freya: "Dragoon/Dancer abilities don't consume uses, Dragoon abilities deal 5/10/15/20/30% more damage at ability rank 1/2/3/4/5, Dragoon/Dancer abilities trigger 1 additional time, [DEF and RES 25% Piercing (15s)], removed if user hasn't Crystal Force Mode". Her row's Effects were blank on 2026-12-01.
+- Shadowsmith: "Elemental abilities don't consume uses, [DEF and RES 25% Piercing (15s)], removed if user hasn't Crystal Force Mode". "Elemental", as `p`'s all-element modes read (2 rows: Tyro, Shadowsmith II; 1 says "Prismatic"). His row has the full `p` set, which the game data doesn't (backlog).
+
+An effect it doesn't know, or a level other than `p`'s (boost and piercing MEDIUM), leaves the mode undecoded.
+
 ### Crystal Force Mode chases (2026-11-10, a contributor's choice, accepted by the owner on 2026-11-20)
 A Crystal Force Mode's chase (its Radiant Strike, Light Strike, …) is described from the mode's game config, not assumed to follow Crystal Force abilities. Of the 28 modes with a chase, 24 trigger on the user's Crystal Force abilities, and the decoder words those as before: "after using Crystal Force abilities" (Garland and Noel on the sheet) and "every 2 Crystal Force abilities" (Squall and Dr. Mog; Thief's row says "after using 2 Crystal Force abilities"). The other four use the sheet's chase wording for Chain Force Modes ("after using a Dark ability", 480 rows; "after another ally uses an Earth ability", 16 rows):
 - Dion: "after using a Holy ability". The sheet's row (56459) says "after using Crystal Force abilities", which the game data doesn't support. This costs one effects match in `decoder.sheet-match` (2070 → 2069), and fixing that sheet row gets it back.
