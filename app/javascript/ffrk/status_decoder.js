@@ -104,6 +104,7 @@ export function createStatusDecoder() {
     DB.abilityCategories     = invert(CAT);
     // ABILITY_ID_OF is spread across several define() blocks; all occurrences are merged.
     DB.abilityIdOf = extractConstantMap(js, 'ABILITY_ID_OF');
+    DB.soulStrikeIdOf = extractConstantMap(js, 'SOUL_STRIKE_ID_OF');
     DB.damageFactor = {};
     const dfMatch = js.match(/DAMAGE_FACTOR:\{([^}]+)\}/);
     if (dfMatch) {
@@ -967,35 +968,32 @@ export function createStatusDecoder() {
 
   // ─── decodeXr: Xr() — SS gauge cost reduction for a specific Soul Strike ──────
   // Xr(gauges, parentSaKey, soulStrikeIdKey)
-  //   gauges:        number of SS gauges to reduce cost by (e.g. 1)
-  //   parentSaKey:   v.ENHANCE_* key this status is tied to (duration condition)
-  //   soulStrikeIdKey: p.Conf.SOUL_STRIKE_ID_OF.KEY — the Soul Strike whose cost is reduced
+  //   gauges:          SB gauges the cost is reduced by (one gauge is 250 Soul Break Gauge points)
+  //   parentSaKey:     the status it's removed with (its USNET_WHEN_SPECIFIC_SA_UNSET duration)
+  //   soulStrikeIdKey: SOUL_STRIKE_ID_OF.KEY, the soul break whose cost is reduced
+  // In the Status tab's form (docs/decisions.md "Soul break cost reductions"): "Hour of Purpose SB
+  // Cost Reduction", "Reduces the soul break activation cost of Hour of Purpose by 250 Soul Break
+  // Gauge points, removed if the character hasn't [Arcane Dyad Empowered: Gordon]". The soul
+  // break's name is the Soul Breaks tab's, when the page has that tab (the Ability Parser and the
+  // batch do; the Status Decoder doesn't load it), and a placeholder otherwise.
   function decodeXr(statusKey, statusId, argsText) {
-    const args      = splitTopLevelArgs(argsText);
-    const gauges    = parseInt(args[0] ?? '1') || 1;
-    const ssKeyM    = (args[2] ?? '').match(/SOUL_STRIKE_ID_OF\.([A-Z_0-9]+)/);
-    const ssKeyName = ssKeyM ? ssKeyM[1] : null;
-    const ssId      = ssKeyName ? DB.abilityIdOf[ssKeyName] : null;
-    const ssName    = abilityDisplayName(ssId) ?? ssKeyName ?? '?';
-
-    // Derive a human-readable name from the status key
-    // e.g. REDUCE_CONSUME_POINT_SHIN_OUGI_FOR_GORDON → "Gordon"
-    const MINOR_WORDS = new Set(['of', 'the', 'a', 'an', 'for']);
-    const suffix    = statusKey.replace(/^REDUCE_CONSUME_POINT_/, '');
-    const charParts = suffix.split('_');
-    const commonName = 'Reduced SS Cost: ' + charParts.map((p, i) => {
-      const w = p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
-      return (i > 0 && MINOR_WORDS.has(w.toLowerCase())) ? w.toLowerCase() : w;
-    }).join(' ');
-
-    const gaugeStr = gauges === 1 ? '1 gauge' : `${gauges} gauges`;
-    const effects  = `Reduces SS gauge cost by ${gaugeStr} for [${ssName}]`;
-
+    const args   = splitTopLevelArgs(argsText);
+    const gauges = parseInt(args[0] ?? '1') || 1;
+    const ssKey  = (args[2] ?? '').match(/SOUL_STRIKE_ID_OF\.([A-Z_0-9]+)/)?.[1] ?? null;
+    const ssId   = ssKey ? DB.soulStrikeIdOf?.[ssKey] ?? null : null;
+    if (ssId == null) return null;
+    // A soul break's own row, not its "(Engaged)", "(Weapon Skill)" or "(Dual Shift)" one.
+    const rows   = (DB.sheetRows?.soul_breaks ?? []).filter(r => String(r.ID ?? '').trim() === String(ssId));
+    const row    = rows.find(r => !/\((Engaged|Weapon Skill|Dual Shift)\)\s*$/.test(r.Name ?? '')) ?? rows[0];
+    const ssName = row?.Name?.trim() || `<soul break ${ssId}>`;
+    const parentKey = (args[1] ?? '').match(/\.([A-Z][A-Z_0-9]+)\s*$/)?.[1] ?? null;
+    const parentId  = parentKey ? DB.statusAilmentsForward[parentKey] : null;
+    const parent    = parentId != null ? (DB.statusMap[parentId]?.commonName || titleCase(parentKey)) : null;
     return {
       id:              statusId,
       codedName:       statusKey,
-      commonName,
-      effects,
+      commonName:      `${ssName} SB Cost Reduction`,
+      effects:         `Reduces the soul break activation cost of ${ssName} by ${gauges * 250} Soul Break Gauge points${parent ? `, removed if the character hasn't [${parent}]` : ''}`,
       defaultDuration: '-',
       mndModifier:     '-',
       exclusiveStatus: '-',
