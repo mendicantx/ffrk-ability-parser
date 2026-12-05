@@ -27,6 +27,7 @@ const nameOf = id => describeStatus(statusParams[id], {
   category: c => c,
   abilityName: id => `[${id}]`,
   abilityEffects: id => FOLLOW_UPS[id],
+  characterName: raw => raw.split('_').map(w => w[0] + w.slice(1).toLowerCase()).join(' '),
 })?.name;
 
 test('a Tactical ATB status that triggers every time is a Quick Cycle; one removed after triggering is a Follow-Up', () => {
@@ -34,6 +35,6 @@ test('a Tactical ATB status that triggers every time is a Quick Cycle; one remov
   assert.equal(nameOf(56127), 'Ice 200% ATB 2 Follow-Up (Tactical)');
   assert.equal(nameOf(56010), 'Ice 200% ATB 3 Follow-Up (Tactical)');
   assert.equal(nameOf(56134), 'Earth 200% ATB 2 Follow-Up (Tactical)');
-  // A Tactical Chase Mode, which casts a Battle Strike twice, isn't one ("Tactical Chase Mode: Cloud (Dark)").
-  assert.equal(nameOf(56726), null);
+  // A Tactical Chase Mode, which casts a Battle Strike twice, isn't one: it's named from its key.
+  assert.equal(nameOf(56726), 'Tactical Chase Mode: Cloud (Dark)');
 });

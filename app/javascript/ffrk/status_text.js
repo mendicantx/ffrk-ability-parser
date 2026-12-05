@@ -87,6 +87,29 @@ const EFFECTS = {
     const grants = ctx.inlinesGrants ? grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId)) : null;
     return grants ? `Grants ${grants} ${after}` : `Casts ${name} ${after}`;
   },
+  // Follow-ups on another ally's ability: "Casts Turks Flurry after another ally uses a Fire or
+  // Lightning ability, removed after triggering six times", "… after another V ally uses an
+  // ability", "… after another ally uses a damaging ability" (docs/decisions.md "Chases on
+  // allies' abilities"). The ability is always named: its grants go to whoever it targets.
+  REGISTER_CHASE_ABILITY_WHEN_ABILITY_DONE_REACT_ALL_ACTOR: (e, ctx) => {
+    const known = new Set(['key', 'type', 'abilityCondition', 'targetActorCondition', 'isAbilityOwner', 'chaseAbilityId', 'chaseAbilityDoneCountForIsDone', 'executerCondition']);
+    if (e.chaseAbilityId == null || e.isAbilityOwner !== false || Object.keys(e).some(k => !known.has(k))) return null;
+    if (e.executerCondition && Object.keys(e.executerCondition).some(k => k !== 'isValidSaId')) return null;
+    const who = e.targetActorCondition?.all ?? {};
+    if (Object.keys(e.targetActorCondition ?? {}).some(k => k !== 'all') || Object.keys(who).some(k => !['isBuddy', 'buddySeriesId'].includes(k))) return null;
+    const realm = who.buddySeriesId != null ? realmName(nameOf(ctx.conf.SERIES_ID, who.buddySeriesId)) : '';
+    if (who.buddySeriesId != null && !realm) return null;
+    const cond = e.abilityCondition ?? {};
+    const rest = Object.keys(cond).filter(k => k !== 'isAbility' && k !== 'hasDamage');
+    const subject = rest.length ? conditionSubject(Object.fromEntries(rest.map(k => [k, cond[k]])), ctx, 'or') : '';
+    if (subject == null || (rest.length && !subject)) return null;
+    const what = subject ? `${/^[AEIOU]/.test(subject) ? 'an' : 'a'} ${subject} ability`
+      : cond.hasDamage ? 'a damaging ability' : 'an ability';
+    const limit = e.chaseAbilityDoneCountForIsDone;
+    if (limit != null && !COUNT_WORDS[limit]) return null;
+    const removed = limit != null ? `, removed after triggering ${limit === 1 ? 'once' : `${COUNT_WORDS[limit]} times`}` : '';
+    return `Casts ${ctx.abilityName(e.chaseAbilityId)} after another ${realm ? `${realm} ` : ''}ally uses ${what}${removed}`;
+  },
   // "Increase ATB charge speed by x2.00"
   INCREASE_ATB_TIME_FACTOR: e => (e.atbTimeFactor == null || e.abilityCondition ? null
     : `Increase ATB charge speed by x${e.atbTimeFactor >= INSTANT_CAST ? '9999999' : (e.atbTimeFactor / 100).toFixed(2)}`),
@@ -288,6 +311,15 @@ function effectTurns(effects) {
 }
 
 function statusNameFor(params, ctx) {
+  // "Tactical Chase Mode: Ignis", "Tactical Chase Mode: Cloud (Dark)": the character in the key,
+  // with its element(s) when the key names them, as 6 of the 7 such rows do (Queen's leaves
+  // Lightning out). Keys with more than a character and elements (RS, ALL) aren't named here.
+  const chase = /^CHASE_MODE_FOR_BATTLE_ATTACK_(.+)$/.exec(ctx.selfKey ?? '');
+  if (chase) {
+    if (/(^|_)(RS|ALL)(_|$)/.test(chase[1])) return null;
+    const { character, elements } = modeOwner(ctx.selfKey, 'CHASE_MODE_FOR_BATTLE_ATTACK_', ctx);
+    return `Tactical Chase Mode: ${character}${elements.length ? ` (${elements.join(', ')})` : ''}`;
+  }
   if (params.effects.length !== 1) return null;
   const allDone = (params.durations ?? []).some(d => nameOf(ctx.conf.STATUS_AILMENTS_PARAM_DURATION_TYPE, d.type) === 'UNSET_WHEN_ALL_EFFECTS_ARE_DONE');
   const turn = (params.durations ?? []).find(d => nameOf(ctx.conf.STATUS_AILMENTS_PARAM_DURATION_TYPE, d.type) === 'TURN')?.turn
