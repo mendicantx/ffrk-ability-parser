@@ -938,7 +938,43 @@ function describeSpinningBond(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeSpinningBond, describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
+// Tactical Awoken Mode: <character> for the healers' TASBs (TACTICAL_AWAKE_MODE_YUNA_II,
+// _SELPHIE, _DEUCE, _RELM, _HILDA; battle.js's "devotee" Tactical helper): unlimited uses and
+// x2.00 cast speed for its abilities, [111% ATB 1] after each while in Tactical Awoken Mode, and
+// a Battle Strike that changes once a Weapon Skill has been used. Written as Yuna II's, Selphie's
+// and Deuce's rows read on 2026-12-04 (Relm's words the Weapon Skill part differently, with an HP
+// condition its config doesn't have) (docs/decisions.md "Tactical Battle Strike modes"). The
+// TP counters aren't on any row and are left out.
+function describeTacticalBattleStrike(params, ctx) {
+  const m = /^TACTICAL_AWAKE_MODE_(.+)$/.exec(ctx.selfKey ?? '');
+  if (!m) return null;
+  let subject = null, cast = null, atb = null, before = null, after = null, counted = false;
+  const sameSubject = e => { const s = dualSubject(e.abilityCondition, ctx); if (!s || (subject && s !== subject)) return false; subject = s; return true; };
+  for (const e of params.effects) {
+    const type = effectName(e, ctx);
+    const done = e.executerCondition?.generalValue && Object.values(e.executerCondition.generalValue)[0]?.abilityDoneCount;
+    if (type === 'INFINITY_ABILITY_NUM' || type === 'COUNT_ABILITY_USED') { if (!sameSubject(e)) return null; }
+    else if (type === 'COUNT_UP_TP_WHEN_RECEIVE_DAMAGE_OBJECT' || type === 'COUNT_UP_TP_WHEN_ABILITY_DONE_REACT_ALL_ACTOR') continue;
+    else if (type === 'COUNT_ABILITY_DONE' && e.abilityCondition?.isWeaponSkill) counted = true;
+    else if (type === 'INCREASE_CAST_TIME_FACTOR' && e.castTimeFactor && e.castTimeFactor < INSTANT_CAST && sameSubject(e)) cast = (e.castTimeFactor / 100).toFixed(2);
+    else if (type === 'REGISTER_CHASE_ABILITY_WHEN_ABILITY_DONE' && sameSubject(e)) {
+      if (e.executerCondition?.isValidSaId != null && ctx.statusKey?.(e.executerCondition.isValidSaId) === 'TACTICAL_AWAKE_MODE') atb = grantsToUser(ctx.abilityEffects?.(e.chaseAbilityId));
+      else if (done?.less === 1) before = ctx.abilityName(e.chaseAbilityId);
+      else if (done?.greaterEqual === 1) after = ctx.abilityName(e.chaseAbilityId);
+      else return null;
+    } else return null;
+  }
+  if (!subject || !cast || !atb || !before || !after || !counted) return null;
+  const abilities = `${subject} abilities`;
+  return {
+    name: `Tactical Awoken Mode: ${modeOwner(ctx.selfKey, 'TACTICAL_AWAKE_MODE_', ctx).character}`,
+    effects: `Cast speed x${cast} for ${abilities}, ${abilities} have zero hone cost, grants ${atb} after using ${abilities}, `
+      + `triggers [${before}]/[${after}] after using ${abilities} before/after using Weapon Skill; removed if the character hasn't [Tactical Awoken Mode]`,
+    defaultDuration: '-',
+  };
+}
+
+const MODE_FAMILIES = [describeTacticalBattleStrike, describeSpinningBond, describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they

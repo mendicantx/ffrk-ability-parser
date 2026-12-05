@@ -260,6 +260,13 @@ A Tactical (TASB) soul break has two Soul Breaks rows with the same ID (166 of 2
 
 The parser shows the weapon skill under the soul break's ID and "(Weapon Skill)" name; its on-page ids carry a `-ws` suffix. The mode row's Effects in the sheet is a hand-written summary of the Tactical Awoken Mode status, which the parser doesn't produce yet. TP MAX follow-ups without an Other row are named `TPMAX: <Character>`, like the other follow-ups ("Star Strike: <Character>"). This is a contributor's choice (2026-11-01), accepted by the owner on 2026-11-20, and it goes against the sheet's most common form. On 2026-10-30, 92 of the 93 TP MAX rows used the Japanese middle dot (U+30FB, `TPMAX・Squall (Fire)`); only `TPMAX: Kefka (Dark)` (31547329) used the colon. Existing rows are shown as the sheet has them, so the sheet is mixed until those 92 are renamed.
 
+### Tactical Battle Strike modes (2026-12-04, a contributor's choice; not yet reviewed by the owner)
+The healers' TASBs give a Tactical Awoken Mode built by battle.js's "devotee" Tactical helper: TACTICAL_AWAKE_MODE_YUNA_II, _SELPHIE, _DEUCE, _RELM and _HILDA. Each has unlimited uses and x2.00 cast speed for its abilities, casts the [111% ATB 1] follow-up while in Tactical Awoken Mode, and casts a Battle Strike that changes once a Weapon Skill has been used. The decoder writes them as Yuna II's, Selphie's and Deuce's rows read on 2026-12-04: "Cast speed x2.00 for White Magic and Bard abilities, White Magic and Bard abilities have zero hone cost, grants [111% ATB 1] after using White Magic and Bard abilities, triggers [Battle Strike: Deuce]/[Battle Strike: Deuce (Activated)] after using White Magic and Bard abilities before/after using Weapon Skill; removed if the character hasn't [Tactical Awoken Mode]", with Default Duration "-".
+- Selphie's and Deuce's rows match exactly. Yuna II's differs only by one capital ("Summoning Abilities").
+- Relm's row reads "triggers [111% ATB 1]" and "if Weapon Skill hasn't/has been activated when HP was over 30%". Its config is the same as the others', with no HP condition, so it's the one that differs.
+- The TP counters (`COUNT_UP_TP_*`) aren't on any row and are left out.
+- Hilda's (56884) Battle Strikes, 31547489 戦撃・ヒルダ and 31547491 戦撃・ヒルダ改, aren't on the Other tab yet, so they show as the missing-ability placeholder. The siblings' pairs are named "Battle Strike: X" and "Battle Strike: X (Activated)".
+
 ### Dual Awoken soul breaks
 A Dual Awoken (DASB) soul break has two Soul Breaks rows with the same ID, like a Tactical soul break:
 - **The soul break itself.**
