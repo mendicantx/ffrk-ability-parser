@@ -267,6 +267,9 @@ The healers' TASBs give a Tactical Awoken Mode built by battle.js's "devotee" Ta
 - The TP counters (`COUNT_UP_TP_*`) aren't on any row and are left out.
 - Hilda's (56884) Battle Strikes, 31547489 戦撃・ヒルダ and 31547491 戦撃・ヒルダ改, aren't on the Other tab yet, so they show as the missing-ability placeholder. The siblings' pairs are named "Battle Strike: X" and "Battle Strike: X (Activated)".
 
+### Devotion Modes (2026-12-04, a contributor's choice; not yet reviewed by the owner)
+The healers' TASBs also grant a Devotion Mode (DEVOTION_MODE_YUNA, _SELPHIE, _DEUCE, _RELM, _HILDA, and Elarra's _URARA_RS): a level from 0 to 2 that the TP MAX follow-up raises, with Hero Boost by level, for 15 seconds. The decoder writes "Keeps track of Devotion Mode: Deuce level (0~2), Hero Boost +10/15/20% at Devotion Mode: Deuce level 0/1/2". All 5 rows on the Status tab read that way on 2026-12-04, with Default Duration "15 seconds", and the decoder matches each exactly. Elarra's RS version is "Devotion Mode: Elarra (RS)", as its row names it. Hilda's (56883) isn't on the tab yet.
+
 ### Dual Awoken soul breaks
 A Dual Awoken (DASB) soul break has two Soul Breaks rows with the same ID, like a Tactical soul break:
 - **The soul break itself.**

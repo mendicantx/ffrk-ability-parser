@@ -974,7 +974,30 @@ function describeTacticalBattleStrike(params, ctx) {
   };
 }
 
-const MODE_FAMILIES = [describeTacticalBattleStrike, describeSpinningBond, describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
+// Devotion Mode: <character> (DEVOTION_MODE_*), from the healers' TASBs: a level (0~2) their
+// TP MAX raises, and Hero Boost by level. "Keeps track of Devotion Mode: Deuce level (0~2),
+// Hero Boost +10/15/20% at Devotion Mode: Deuce level 0/1/2", as all 5 rows read on 2026-12-04
+// (docs/decisions.md "Devotion Modes"). Elarra's URARA_RS is "Devotion Mode: Elarra (RS)".
+function describeDevotionMode(params, ctx) {
+  const m = /^DEVOTION_MODE_(.+?)(_RS)?$/.exec(ctx.selfKey ?? '');
+  if (!m) return null;
+  const level = params.effects.find(e => e.options?.length === 1 && e.options[0].maxLevel != null)?.options[0];
+  const boost = params.effects.find(e => e.generalValueToEnhanceMap);
+  if (!level || !boost || boost.generalValueKey !== `${level.key}.stateLevel` || Object.keys(boost.abilityCondition ?? {}).length) return null;
+  if (params.effects.some(e => e !== boost && !e.options && !e.generalValueKeys?.every(k => k === level.key))) return null;
+  const steps = boost.generalValueToEnhanceMap.map(s => ({ at: s.numberCondition?.greaterEqual, value: s.enhanceValue })).sort((a, b) => a.at - b.at);
+  if (steps.some((s, i) => s.at !== level.minLevel + i) || steps.length !== level.maxLevel - level.minLevel + 1) return null;
+  const durations = describeDurations(params.durations, ctx, params.effects);
+  if (!durations || durations.suffixes.length) return null;
+  const name = `Devotion Mode: ${ctx.characterName(m[1])}${m[2] ? ' (RS)' : ''}`;
+  return {
+    name,
+    effects: `Keeps track of ${name} level (${level.minLevel}~${level.maxLevel}), Hero Boost +${steps.map(s => s.value).join('/')}% at ${name} level ${steps.map(s => s.at).join('/')}`,
+    defaultDuration: durations.duration,
+  };
+}
+
+const MODE_FAMILIES = [describeDevotionMode, describeTacticalBattleStrike, describeSpinningBond, describeMasterMode, describeZenithMode, describeNaturalCure, describeSoulDriveMode, describeDualAwakeMode, describeAwakeMode, describeDoneCount, describeLinkAssistMode, describeSurgingPower, describeSbGauge, describeEikonAwakening];
 
 // ─── Stat changes ────────────────────────────────────────────────────────────
 // The sheet's stat names, and its stat lists: equal values grouped in the order they
