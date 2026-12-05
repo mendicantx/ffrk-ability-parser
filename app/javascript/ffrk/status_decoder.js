@@ -1189,7 +1189,7 @@ export function createStatusDecoder() {
   function describeFromGameData(statusId) {
     if (!DB.game || !DB.sheetRows) return null;
     DB.game.describer ??= statusDescriber(DB.game, DB.sheetRows);
-    const described = DB.game.describer.describe(statusId, { followUpEffects });
+    const described = DB.game.describer.describe(statusId, { followUpEffects, abilityEffects });
     for (const id of described?.missingAbilities ?? []) missingAbilityIds.add(id);
     return described;
   }
@@ -1240,12 +1240,15 @@ export function createStatusDecoder() {
   // MISSING_ABILITY, so the tools can link to adding them to the Other tab.
   // options.followUpEffects: { source: [Effects] } for follow-ups the Other tab doesn't
   // list, such as what a Soul Drive Mode casts (the Ability Parser has it from the paste).
-  let followUpEffects = null;
+  // options.abilityEffects: { abilityId: Effects } for abilities the Other tab doesn't have,
+  // such as a Tactical ATB chase whose grants a Status row writes out (also from the paste).
+  let followUpEffects = null, abilityEffects = null;
   function decodeStatus(statusKey, options = {}) {
     missingAbilityIds = new Set();
     followUpEffects = options.followUpEffects ?? null;
+    abilityEffects = options.abilityEffects ?? null;
     let result;
-    try { result = decodeStatusResult(statusKey); } finally { followUpEffects = null; }
+    try { result = decodeStatusResult(statusKey); } finally { followUpEffects = null; abilityEffects = null; }
     if (missingAbilityIds.size && `${result.commonName} ${result.effects}`.includes(MISSING_ABILITY)) {
       result.missingAbilities = [...missingAbilityIds];
     }

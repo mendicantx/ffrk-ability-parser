@@ -84,7 +84,7 @@ export function statusDescriber({ conf, statusParams }, sheets) {
       category:        key => schoolName(key),
       statusName:      id => sheetNames[id] || (statusById[id] ? titleCase(statusById[id]) : null),
       abilityName:     id => abilityName(id) ?? missingAbility(id),
-      abilityEffects:  id => otherEffects[id] ?? null,
+      abilityEffects:  id => otherEffects[id] ?? extra.abilityEffects?.[id] ?? null,
       abilityNameFrom: (id, source) => nameByIdAndSource[`${id}|${source}`] ?? null,
       abilitySources:  id => sourcesById[id] ?? [],
       statusKey:       id => statusById[id] ?? null,
