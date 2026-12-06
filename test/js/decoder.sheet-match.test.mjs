@@ -16,7 +16,10 @@ const FLOORS = {
   // effects: Tactical rows say [ATB_10%]; the follow-up's name is the Other tab's, ATB短縮_10%.
   // 2070 → 2069: the sheet's Crystal Force Mode: Dion row says its chase follows Crystal Force
   // abilities; the game data says Holy abilities (docs/decisions.md "Crystal Force Mode chases").
-  all:                 { names: 3335, effects: 2696 },
+  // 2696 → 2693: Master Modes with a flat Hero Boost say "sets Hero Boost level to 5"; the
+  // snapshot's Lightning (Holy), Serah and Terra rows leave it out (docs/decisions.md "Master
+  // Mode Hero Boost"; the batch lists them as sheet errors).
+  all:                 { names: 3335, effects: 2693 },
 };
 
 // Clauses the decoder always writes but many sheet rows leave out. A row matches if

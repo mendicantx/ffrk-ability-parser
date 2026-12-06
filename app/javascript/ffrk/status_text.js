@@ -382,8 +382,9 @@ function modeOwner(key, prefix, ctx) {
 
 // Master Mode: <character> — "Casts [Star Strike: X] every 2s (max 5), grants Damage Cap
 // +20000/…/+70000 after 0/…/5 chases, casts [North Star: …] after 15s, removed if user
-// hasn't Master Mode". Instant cast, SB cost and Hero Boost belong to the base
-// [Master Mode] status's row, so they're left out here as in the sheet.
+// hasn't Master Mode". Instant cast, SB cost and a Hero Boost that ramps with the Star
+// Strikes belong to the base [Master Mode] status's row, so they're left out here as in the
+// sheet; a flat Hero Boost reads "sets Hero Boost level to 5".
 const MASTER_EFFECTS = new Set(['COUNT_ABILITY_DONE', 'REGISTER_CHASE_ABILITY_WHEN_AFTER_TIME_EXCEED', 'INCREASE_DAMAGE_THRESHOLD_LV',
   'INCREASE_CAST_TIME_FACTOR', 'REDUCE_CONSUME_POINT', 'IS_DONE_EFFECTS_WHEN_SPECIFIC_EFFECT_KEYS', 'BUDDY_ENHANCE',
   'REGISTER_CHASE_ABILITY_WHEN_EXISTS_CONDITIONAL_ACTOR']);
@@ -417,6 +418,14 @@ function describeMasterMode(params, ctx) {
   if (cap) {
     const steps = cap.generalValueToDamageThresholdLvMap.map(m => [m.numberCondition.greaterEqual, m.damageThresholdLv]).sort((a, b) => a[0] - b[0]);
     clauses.push(`grants Damage Cap ${steps.map(([, lv]) => `+${lv * 10000}`).join('/')} after ${steps.map(([n]) => n).join('/')} chases`);
+  }
+  // A Hero Boost that doesn't ramp with the Star Strikes sets it outright: +50% is the
+  // standard map's level 5 (+25% at level 0, +5% a level), "sets Hero Boost level to 5".
+  const boost = params.effects.find(e => effectName(e, ctx) === 'BUDDY_ENHANCE' && !e.generalValueToEnhanceMap);
+  if (boost) {
+    const level = (boost.enhanceValue - 25) / 5;
+    if (!Number.isInteger(level) || level < 0 || level > 5) return null;
+    clauses.push(`sets Hero Boost level to ${level}`);
   }
   // The closing follow-up isn't part of this status: it's the soul break's, listed on the
   // Other tab under this mode, and cast when the base Master Mode's timer runs out.
