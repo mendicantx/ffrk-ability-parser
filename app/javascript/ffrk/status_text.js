@@ -384,7 +384,8 @@ function modeOwner(key, prefix, ctx) {
 // +20000/…/+70000 after 0/…/5 chases, casts [North Star: …] after 15s, removed if user
 // hasn't Master Mode". Instant cast, SB cost and a Hero Boost that ramps with the Star
 // Strikes belong to the base [Master Mode] status's row, so they're left out here as in the
-// sheet; a flat Hero Boost reads "sets Hero Boost level to 5".
+// sheet; a flat cap reads "grants Damage Cap +40000", a flat Hero Boost "sets Hero Boost
+// level to 5".
 const MASTER_EFFECTS = new Set(['COUNT_ABILITY_DONE', 'REGISTER_CHASE_ABILITY_WHEN_AFTER_TIME_EXCEED', 'INCREASE_DAMAGE_THRESHOLD_LV',
   'INCREASE_CAST_TIME_FACTOR', 'REDUCE_CONSUME_POINT', 'IS_DONE_EFFECTS_WHEN_SPECIFIC_EFFECT_KEYS', 'BUDDY_ENHANCE',
   'REGISTER_CHASE_ABILITY_WHEN_EXISTS_CONDITIONAL_ACTOR']);
@@ -405,8 +406,7 @@ function describeMasterMode(params, ctx) {
   const prefix = 'MASTER_BUDDY_MODE_';
   if (!ctx.selfKey?.startsWith(prefix) || !params.effects.every(e => MASTER_EFFECTS.has(effectName(e, ctx)))) return null;
   const chase = params.effects.find(e => effectName(e, ctx) === 'REGISTER_CHASE_ABILITY_WHEN_AFTER_TIME_EXCEED');
-  const cap = params.effects.find(e => effectName(e, ctx) === 'INCREASE_DAMAGE_THRESHOLD_LV' && e.generalValueToDamageThresholdLvMap);
-  // A flat cap (no per-chase steps) is left out, as in most sheet rows (8 of 15).
+  const cap = params.effects.find(e => effectName(e, ctx) === 'INCREASE_DAMAGE_THRESHOLD_LV');
   if (!chase || chase.time == null || chase.chaseAbilityDoneCountForIsDone == null) return null;
 
   const { character, elements } = modeOwner(ctx.selfKey, prefix, ctx);
@@ -414,8 +414,13 @@ function describeMasterMode(params, ctx) {
   // One Star Strike can serve several modes; prefer the Other row listed under this mode.
   const chaseName = ctx.abilityNameFrom?.(chase.chaseAbilityId, name) ?? ctx.abilityName(chase.chaseAbilityId);
   const clauses = [`Casts [${chaseName}] every ${chase.time / 1000}s (max ${chase.chaseAbilityDoneCountForIsDone})`];
-  // Not every Master Mode raises the damage cap as its chases land.
-  if (cap) {
+  // The cap rises with the Hero Boost level (each Star Strike raises it), or is flat: modes
+  // differ (+10000 to +50000), so a flat one is written too, "grants Damage Cap +40000".
+  // Level 0 raises nothing.
+  if (cap && !cap.generalValueToDamageThresholdLvMap) {
+    if (!Number.isInteger(cap.damageThresholdLv)) return null;
+    if (cap.damageThresholdLv > 0) clauses.push(`grants Damage Cap +${cap.damageThresholdLv * 10000}`);
+  } else if (cap) {
     const steps = cap.generalValueToDamageThresholdLvMap.map(m => [m.numberCondition.greaterEqual, m.damageThresholdLv]).sort((a, b) => a[0] - b[0]);
     clauses.push(`grants Damage Cap ${steps.map(([, lv]) => `+${lv * 10000}`).join('/')} after ${steps.map(([n]) => n).join('/')} chases`);
   }
