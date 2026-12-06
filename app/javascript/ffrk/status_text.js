@@ -259,7 +259,11 @@ const NAMES = {
     const what = elements.length === ALL_ELEMENTS ? 'Prismatic' : elements.join(', ') || categoryNames(e.abilityCondition, ctx).join(', ');
     // A Tactical one with a limit adds it: "Dualcast Dark (Tactical) 2" (11 of the 20 rows).
     const limit = t.tactical && e.seqAbilityDoneCountForIsDone ? ` ${e.seqAbilityDoneCountForIsDone}` : '';
-    return MULTICAST[e.repeatNum] && what ? `${MULTICAST[e.repeatNum]} ${what}${t.suffix}${limit}` : null;
+    // One that waits for the Nth use names it before the element, nothing but "(Tactical)" in
+    // the parentheses: "Exacast 3rd Dark (Tactical) 1".
+    const use = e.abilityUseCountCondition?.equal;
+    const nth = use != null ? `${use}${{ 1: 'st', 2: 'nd', 3: 'rd' }[use] ?? 'th'} ` : '';
+    return MULTICAST[e.repeatNum] && what ? `${MULTICAST[e.repeatNum]} ${nth}${what}${t.suffix}${limit}` : null;
   },
   INCREASE_CAST_TIME_FACTOR: (e, ctx, t) => {
     const speed = e.castTimeFactor === 200 ? 'Quick Cast' : e.castTimeFactor >= INSTANT_CAST ? 'Instant Cast' : null;
