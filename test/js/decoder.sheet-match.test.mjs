@@ -21,7 +21,7 @@ const FLOORS = {
   // Mode Hero Boost"; the batch lists them as sheet errors).
   // 2693 → 2682: Master Modes with a flat cap say "grants Damage Cap +N"; 11 snapshot rows
   // leave it out (docs/decisions.md "Master Mode caps"; the batch lists them as sheet errors).
-  all:                 { names: 3335, effects: 2682 },
+  all:                 { names: 3342, effects: 2682 },
 };
 
 // Clauses the decoder always writes but many sheet rows leave out. A row matches if

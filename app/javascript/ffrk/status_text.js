@@ -122,12 +122,22 @@ const EFFECTS = {
     const subject = conditionSubject({ elementId: e.elementId }, ctx);
     return subject ? `${subject} Resistance ${e.level < 0 ? '-' : '+'}${Math.abs(e.level) * 10}%` : null;
   },
+  // "Dark abilities trigger 1 additional time, removed after triggering two times" (Tactical
+  // multicasts with a limit; describeStatus joins the limit with "or if the character hasn't
+  // [Tactical Awoken Mode]"), or on one use only: "the third Dark ability used triggers 5
+  // additional times" (abilityUseCountCondition, counted from when the status is set).
   REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE: (e, ctx) => {
     if (e.registerProbability != null && e.registerProbability !== 100) return null;
-    if (e.seqAbilityDoneCountForIsDone != null) return null;
+    const limit = e.seqAbilityDoneCountForIsDone;
+    if (limit != null && !COUNT_WORDS[limit]) return null;
+    const use = e.abilityUseCountCondition;
+    if (use && (Object.keys(use).join() !== 'equal' || !ORDINALS[use.equal])) return null;
     const subject = conditionSubject(e.abilityCondition, ctx, 'or');
     if (!subject) return null;
-    return `${subject} abilities trigger ${e.repeatNum} additional time${e.repeatNum === 1 ? '' : 's'}`;
+    const repeat = e.repeatNum ?? 1;
+    const times = `${repeat} additional time${repeat === 1 ? '' : 's'}`;
+    const text = use ? `The ${ORDINALS[use.equal]} ${subject} ability used triggers ${times}` : `${subject} abilities trigger ${times}`;
+    return text + (limit != null ? `, removed after triggering ${limit === 1 ? 'once' : `${COUNT_WORDS[limit]} times`}` : '');
   },
   INCREASE_CAST_TIME_FACTOR: (e, ctx) => {
     if (e.castTimeFactor == null) return null;
@@ -205,7 +215,9 @@ const EFFECTS = {
 // Dark 1", "Water/Holy Ability Quick Cast 1", "Fire, Holy Ability +15% Boost 3".
 // The trailing number is the turn count; "(Tactical)" marks Tactical Awoken Mode.
 
-const MULTICAST = { 1: 'Dualcast', 2: 'Triplecast', 3: 'Quadracast', 4: 'Pentacast' };
+// 5: the sheet's one such status, 3039 "Exacast Earth, Holy 1".
+const MULTICAST = { 1: 'Dualcast', 2: 'Triplecast', 3: 'Quadracast', 4: 'Pentacast', 5: 'Exacast' };
+const ORDINALS = { 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth' };
 const ALL_ELEMENTS = 9;
 
 function elementNames(cond, ctx) {
@@ -245,7 +257,9 @@ const NAMES = {
   REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE: (e, ctx, t) => {
     const elements = elementNames(e.abilityCondition, ctx);
     const what = elements.length === ALL_ELEMENTS ? 'Prismatic' : elements.join(', ') || categoryNames(e.abilityCondition, ctx).join(', ');
-    return MULTICAST[e.repeatNum] && what ? `${MULTICAST[e.repeatNum]} ${what}${t.suffix}` : null;
+    // A Tactical one with a limit adds it: "Dualcast Dark (Tactical) 2" (11 of the 20 rows).
+    const limit = t.tactical && e.seqAbilityDoneCountForIsDone ? ` ${e.seqAbilityDoneCountForIsDone}` : '';
+    return MULTICAST[e.repeatNum] && what ? `${MULTICAST[e.repeatNum]} ${what}${t.suffix}${limit}` : null;
   },
   INCREASE_CAST_TIME_FACTOR: (e, ctx, t) => {
     const speed = e.castTimeFactor === 200 ? 'Quick Cast' : e.castTimeFactor >= INSTANT_CAST ? 'Instant Cast' : null;
@@ -357,6 +371,9 @@ function describeDurations(durations, ctx, effects = []) {
       suffixes.push({ removedUnless: name });
     } else if (type === 'UNSET_WHEN_SPECIFIC_EFFECT_IS_DONE') {
       // Ends when an effect finishes (e.g. after N follow-ups) — the effect's own text says so.
+      // A multicast's limit is its Default Duration in turns, as all 20 Tactical rows have it.
+      const seq = effects.find(e => e.key === d.effectKey)?.seqAbilityDoneCountForIsDone;
+      if (seq != null && duration === '-') duration = plural(seq, 'turn');
     } else return null;
   }
   return { duration, suffixes };
@@ -1185,7 +1202,12 @@ export function describeStatus(params, ctx) {
     else {
       // Tactical statuses that grant something say "user" (56 rows, none say "character").
       const user = allCaps || USER_REMOVAL_MODES.has(removedUnless) || (removedUnless === 'Tactical Awoken Mode' && /^Grants /.test(clauses[0]));
-      clauses.push(`removed if the ${user ? 'user' : 'character'} hasn't [${removedUnless}]`);
+      const unless = `the ${user ? 'user' : 'character'} hasn't [${removedUnless}]`;
+      // A multicast's limit joins it, as the sheet's Tactical multicasts have it: "removed
+      // after triggering two times or if the character hasn't [Tactical Awoken Mode]".
+      const last = clauses.length - 1;
+      if (/additional times?, removed after triggering [\w ]+$/.test(clauses[last])) clauses[last] += ` or if ${unless}`;
+      else clauses.push(`removed if ${unless}`);
     }
   }
   for (let i = 0; i < clauses.length; i++) clauses[i] = clauses[i].replace('%NOUN%', ' ');
