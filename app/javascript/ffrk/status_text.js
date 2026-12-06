@@ -91,6 +91,13 @@ const EFFECTS = {
   // Lightning ability, removed after triggering six times", "… after another V ally uses an
   // ability", "… after another ally uses a damaging ability" (docs/decisions.md "Chases on
   // allies' abilities"). The ability is always named: its grants go to whoever it targets.
+  // "Casts Midnight Passage when any Damage Reduction Barrier is removed", as about 25 Status rows
+  // read (2026-12-05). Only without a limit or a condition of its own; the limited ones word
+  // their limit by family.
+  REGISTER_CHASE_ABILITY_WHEN_CONSUME_DAMAGE_REDUCTION_BARRIER: (e, ctx) => {
+    if (e.chaseAbilityId == null || Object.keys(e).some(k => !['key', 'type', 'chaseAbilityId'].includes(k))) return null;
+    return `Casts ${ctx.abilityName(e.chaseAbilityId)} when any Damage Reduction Barrier is removed`;
+  },
   REGISTER_CHASE_ABILITY_WHEN_ABILITY_DONE_REACT_ALL_ACTOR: (e, ctx) => {
     const known = new Set(['key', 'type', 'abilityCondition', 'targetActorCondition', 'isAbilityOwner', 'chaseAbilityId', 'chaseAbilityDoneCountForIsDone', 'executerCondition']);
     if (e.chaseAbilityId == null || e.isAbilityOwner !== false || Object.keys(e).some(k => !known.has(k))) return null;
@@ -951,6 +958,10 @@ function describeEikonAwakening(params, ctx) {
       if (!changes.length || changes.some(c => !c.stat || !c.value)) return null;
       stats = statList(changes, '%');
     } else if (type === 'INCREASE_CAST_TIME_FACTOR' && !e.abilityCondition && e.castTimeFactor >= INSTANT_CAST) instant = true;
+    // A count of the mode's own follow-up's casts is for the follow-up to read (Barnabas's grants
+    // [200% ATB 1] every third cast); it isn't part of the mode's text.
+    else if (type === 'COUNT_ABILITY_DONE' && e.abilityCondition?.abilityId != null && Object.keys(e.abilityCondition).length === 1
+      && params.effects.some(x => x.chaseAbilityId === e.abilityCondition.abilityId)) continue;
     else {
       const clause = EFFECTS[type]?.(e, ctx);
       if (!clause || clause.includes('%NOUN%')) return null;
