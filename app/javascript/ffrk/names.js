@@ -56,6 +56,8 @@ export const CHAR_CORRECTIONS = {
   'Yshtola':     "Y'shtola",
   'Vann':        'Vaan',
   'Orlandu':     'Orlandeau',
+  'Polom':       'Porom',
+  'Eria':        'Aria',
   // Internal names that collapse multi-word names to one token
   'Drmog':       'Dr. Mog',
   'Dr Mog':      'Dr. Mog',

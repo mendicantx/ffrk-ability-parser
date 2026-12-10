@@ -182,7 +182,13 @@ Synchro commands (2026-11-16): the Ability Parser shows a Synchro soul break's t
 - **Statuses missing from the Status sheet show coded names.** `EXTRA_BUDDY_MODE_SEYMOUR` (56777) and `CUSTOM_PARAM_MULTI_ATK_15_MATK_15_DEF_25_MDEF_25_MND_15_LARGE` (6116) aren't in the sheet, so the effects text shows the raw key. The decoder can describe the Extra Mode status; a shared `describeStatus` (sheet first, decoder fallback) in story 13 fixes this.
 
 - **Learning Mode wording differs from the sheet.** The newly decoded Learning Mode statuses use the decoder's wording ("Keeps track of Learning Mode: Aerith (Wind) level, increases damage dealt by Wind Abilities by 5/10/…%"), while the sheet says "(0~5)" and "Wind attacks deal …% more damage", and names the no-element variants with a series ("Learning Mode: Aerith (VII)"). Names match the sheet for 40 of 68, effects for 16 of 68.
-- **Gordon's SB cost reduction names its soul break by coded name** (`[SHIN_OUGI_OF_MISSION_TIME]`) because the soul break isn't found by ID; the sheet calls it "Hour of Purpose".
+- **For the owner: Tactical ATB rows that don't match the game data** (2026-11-28; decisions.md, "Tactical ATB statuses: Quick Cycle or Follow-Up"):
+  - **55812** "Fire 125% ATB Quick Cycle (Tactical)" (row 6122) has the Coded Name `INCREASE_ATB_TIME_FACTOR_SMALL_FOR_TACTICAL_AWAKE_MODE_FIRE`. In battle.js, 55812 is `INCREASE_ATB_TIME_FACTOR_MEDIUM_3_FOR_TACTICAL_AWAKE_MODE_FIRE`, which casts 31545798 ([200% ATB 3]) and is removed after triggering once. The row seems to describe another status.
+  - **55811** "Fire, Lightning, Earth 125% ATB Quick Cycle (Tactical)" (row 6121): the game's coded name says SMALL too, but its config casts 31545797 ([200% ATB 2]) and is removed after triggering once. Possibly a developer slip, as with Gogo's mimics; worth checking in game.
+  - **56195** "Lightning 200% ATB Quick Cycle (Tactical)" is one-shot, as its Effects say; the other one-shot rows are named "… 200% ATB 2 Follow-Up (Tactical)". Rename to "Lightning 200% ATB 2 Follow-Up (Tactical)"?
+  - The one-shot rows say "removed after triggering" (5) or "removed after triggering once" (56195); the decoder writes "once". Left as it is while the Super Flash wording question is open.
+- **For the owner: 55826 reads like an unfilled template** (2026-11-29). The Status tab has "[Condition] DEF and RES X% Piercing (Tactical)", "[Condition] attacks ignore X% of the target's DEF and RES, removed if the user hasn't [Tactical Awoken Mode]" (row 6134). In battle.js, 55826 is `INCREASE_EXECUTED_DAMAGE_BY_REMAINING_HP_30_WHILE_TACTICA_AWAKE_MODE`: Surging Power +30% until Tactical Awoken Mode ends (decisions.md, "Surging Power"). The decoder now describes it ("Surging Power +30% (Tactical)"), and the batch page's "Status tab: template rows" section has the row to paste over B6134:D6134; the tools show the tab's row until it's pasted.
+- **Gordon's SB cost reduction (done 2026-12-01):** the decoder looked the soul break up in the wrong table; it now writes the Status row's form (decisions.md, "Soul break cost reductions").
 
 ## Describing statuses from game data (in progress)
 
@@ -210,6 +216,23 @@ Next, largest first among the statuses the sheet is missing:
 - Single follow-ups with extra fields.
 
 These are multi-effect modes, which need per-family composition rules.
+
+**Super Flash follow-ups (open question, 2026-11-24):** Super Flash, Chain Force and Pursuit modes now name their follow-up instead of writing what it grants. Only Tactical statuses keep "Grants [X] after using …" (decisions.md, "Follow-ups that only grant statuses"). For the owner:
+- whether Rinoa (56035), Ayame (56101) and Seven (56859) should name their follow-up, as 18 of the 21 filled Super Flash rows do;
+- which wording the named form takes: "Casts X …, removed after triggering once" (7 rows), "Triggers [X] … (max 1)" (5) or "Casts [X] … (max 1)" (4).
+
+**Older-form status configs (2026-11-27):** the runtime now keeps the 1230 configs the game's `hasParamV2` turns down (one `duration`, `funcMap`, `boosts`), and plain stat changes are read from them (decisions.md, "Simple statuses (decoder)"). Not done yet: the other older-form statuses blank on the Status tab, whose behaviour lives in game code named by `funcMap` rather than in values: 16 with only `updateTimerDefault` (Relm's MILKY_WAY_SONG_MODE_1–4, BREATH_OF_THE_BREEZE_MODE_1–3, the CHOETSU_* colours), 11 with no `funcMap` (use counters such as USED_ABILITY_COUNTER_DION_BAHAMUT_BLADE), 4 CUSTOM_PARAM_MULTI_*_MND_N, 2 auto-summons (D_LEGENDARY_MACHINIST_MODE, casting 31544395 every 2s) and ORTH_LIGHTNING_STORM_MODE. For the owner: the tab's 627/628 rows are swapped against the game data.
+
+
+
+**Crystal Force Modes written out (2026-12-01):** Freya's (55195, row 5505) Effects are blank; the decoder now writes them (decisions.md, "Crystal Force Modes written out"). Shadowsmith's (55360) row says "Prismatic abilities don't consume uses and deal 5/10/15/20/30% more damage at ability rank 1/2/3/4/5, prismatic abilities trigger 1 additional time, [DEF and RES 25% Piercing (15s)], …", but the game gives his mode only no use consumption for elemental abilities and the piercing: no boost and no repeat.
+
+**Spinning Bond Chain Force Modes (2026-12-01):** the decoder now describes them (decisions.md, "Spinning Bond Chain Force Modes"). For the owner:
+- Blank Effects, which the decoder now fills: Bartz 55033 (row 5343), Rydia 54604, Garland 55493, Orlandeau 55347, Kimahri 55393, Scott 55297, Raijin 55697. Cid (IV)'s 54606 has no row. The follow-ups of Rydia, Garland, Kimahri, Scott, Raijin and Cid (IV) aren't on the Other tab, so those show the placeholder.
+- Rows that disagree with the game: Papalymo 54456 says "after using a Fire ability", but it follows a XIV Chain (the text looks copied from Papalymo (Fire) 52216); Emperor 54790 says "after an Earth Chain reaches a count of 50 or 100, removed after triggering two times", but the game casts it once after an Earth ability; Kefka's two rows are swapped: 54924 (named Chain Force Mode: Kefka (Dark)) is the uses counter `DONE_COUNT_FOR_SPINNING_BOND_KEFKA_DARK_CHASE_MODE`, and 54925 (named Dark Guidance: Kefka Uses) is the mode; Sephiroth 52107 ends "removed after triggering" (once).
+- Bartz's 55033 is named "Chain Force Mode: Bartz (V)"; the other 21 realm modes leave the realm out.
+
+**Jill's Eikon Awakening (2026-12-01):** status 55706 (`EIKON_AWAKENING_JILL`, Status row 6015) is named "Eikon Awakening" with blank Effects. The other three XVI statuses of its kind are named "Semi-Prime Mode: <character>" (Clive 55147, Joshua 55944, Cidolfus 56152), and their soul breaks' rows say [Semi-Prime Mode: Clive] etc. Jill's rows say [Eikon Awakening] (ZSB 23590004 and Glint++ 23590008). For the owner: rename it "Semi-Prime Mode: Jill" (and those two Soul Breaks rows), and fill in its Effects with the decoder's "DEF, MAG and RES +50%, increases damage dealt by 30% when exploiting elemental weaknesses, instant cast speed", Default Duration "8 seconds" (decisions.md, "Semi-Prime Mode"). The tools keep the tab's name until then.
 
 **Tactical mode-row summary (settled by the owner's style decision):** some Tactical mode rows hold a hand-written summary ("Tactical Awoken Mode & +500 ATK to user Tactical Awoken Mode: Dark Ability Boost, …"). The owner prefers the broken-out style (statuses named on the soul break row, each described in its own Status-tab row), which is what the parser produces; the parser's "Not on the Status tab" section supplies the status rows.
 

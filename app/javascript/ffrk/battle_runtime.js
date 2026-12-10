@@ -81,7 +81,10 @@ export function runBattleJs(battleJs, underscoreJs, scope, evaluate) {
   const statusConfig = battle.StatusAilmentsConfig;
   const statusParams = {};
   for (const id of Object.values(battle.Conf.STATUS_AILMENTS_TYPE ?? {})) {
-    try { if (statusConfig.hasParamV2(id)) statusParams[id] = plain(statusConfig.getParam(id)); } catch { /* no config */ }
+    // Configs in the older form (one `duration`, behaviour named in `funcMap`, stat changes in
+    // `boosts`) fail the game's hasParamV2, which wants `effects` and `durations`; they're kept
+    // too (1230 statuses on 2026-11-27, MILKY_WAY_SONG_MODE_1 and CUSTOM_ATK_DEF_M70_… among them).
+    try { const params = statusConfig.getParam(id); if (params) statusParams[id] = plain(params); } catch { /* no config */ }
   }
   const errors = [...modules].filter(([, m]) => m.error).map(([n, m]) => `${n}: ${m.error}`);
   return { conf: plain(battle.Conf), statusParams, errors };

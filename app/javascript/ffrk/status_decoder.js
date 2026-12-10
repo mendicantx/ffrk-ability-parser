@@ -104,6 +104,7 @@ export function createStatusDecoder() {
     DB.abilityCategories     = invert(CAT);
     // ABILITY_ID_OF is spread across several define() blocks; all occurrences are merged.
     DB.abilityIdOf = extractConstantMap(js, 'ABILITY_ID_OF');
+    DB.soulStrikeIdOf = extractConstantMap(js, 'SOUL_STRIKE_ID_OF');
     DB.damageFactor = {};
     const dfMatch = js.match(/DAMAGE_FACTOR:\{([^}]+)\}/);
     if (dfMatch) {
@@ -315,8 +316,13 @@ export function createStatusDecoder() {
   }
 
   // ─── Chase ability name lookup ────────────────────────────────────────────────
-  function chaseAbilityName(statusKey) {
-    const id = DB.abilityIdOf['CHASE_ABILITY_FOR_' + statusKey];
+  // The follow-up a chase status casts: the ID in its game config (`id`), or the one constant
+  // its battle.js text names (`text`), or else the constant named after the status. The name
+  // can mislead: Crystal Force Mode: Steiner casts CHASE_ABILITY_FOR_ACCEL_BUDDY_MODE_STEINER
+  // (Radiant Strike: Steiner), not a CHASE_ABILITY_FOR_CRYSTAL_BUDDY_MODE_STEINER.
+  function chaseAbilityName(statusKey, { id: configId, text } = {}) {
+    const named = [...new Set([...String(text ?? '').matchAll(/ABILITY_ID_OF\.(CHASE_ABILITY_FOR_[A-Z0-9_]+)/g)].map(m => m[1]))];
+    const id = configId ?? (named.length === 1 ? DB.abilityIdOf[named[0]] : null) ?? DB.abilityIdOf['CHASE_ABILITY_FOR_' + statusKey];
     if (id == null) return null;
     if (abilityDisplayName(id) != null) return abilityDisplayName(id);
     missingAbilityIds.add(id);
@@ -477,7 +483,7 @@ export function createStatusDecoder() {
       } else if (!c.isCrystalForceAbility && !c.isCritical && subject) when = `after using ${a(subject)}`;
       if (!when) return null;
     } else return null;
-    const name = chaseAbilityName(statusKey);
+    const name = chaseAbilityName(statusKey, { id: e.chaseAbilityId });
     if (name == null) return null;
     const max = e.chaseAbilityDoneCountForIsDone != null ? ` (max ${e.chaseAbilityDoneCountForIsDone})` : '';
     return `triggers [${name}] ${when}${max}`;
@@ -538,7 +544,7 @@ export function createStatusDecoder() {
     if (fromConfig) {
       effects = `${baseEffects}, ${fromConfig}`;
     } else if (hasChase) {
-      const chaseName = chaseAbilityName(statusKey);
+      const chaseName = chaseAbilityName(statusKey, { text: args[1] });
       const chaseText  = args[1];
       const multipleM  = chaseText.match(/abilityUseCountCondition\s*:\s*\{[^}]*multiple\s*:\s*(\d+)/);
       const doneCountM = chaseText.match(/chaseAbilityDoneCountForIsDone\s*:\s*(\d+)/);
@@ -633,7 +639,7 @@ export function createStatusDecoder() {
     const condPrefix = condDesc ? `${condDesc} ` : '';
     let effects = `${condPrefix}abilities don't consume uses and have ${castSpeedLabel}, removed if user hasn't Crystal Force Mode`;
     if (hasChase) {
-      const chaseName  = chaseAbilityName(statusKey);
+      const chaseName  = chaseAbilityName(statusKey, { text: args[1] });
       const chaseText  = args[1];
       const multipleM  = chaseText.match(/abilityUseCountCondition\s*:\s*\{[^}]*multiple\s*:\s*(\d+)/);
       const doneCountM = chaseText.match(/chaseAbilityDoneCountForIsDone\s*:\s*(\d+)/);
@@ -659,6 +665,63 @@ export function createStatusDecoder() {
       funcName:        'd (CBM)',
       decoded:         true,
     };
+  }
+
+  // ─── Crystal Buddy Mode h() decoder ──────────────────────────────────────────
+  // h({effects}) → a Crystal Force Mode written out effect by effect, for modes whose
+  // effects don't all share one condition (Freya: Dragoon abilities boosted, Dragoon and
+  // Dancer abilities repeated and free) or that leave some out (Shadowsmith). Each effect
+  // reads as p() and d() word it, with its own condition, in p()'s order
+  // (docs/decisions.md "Crystal Force Modes written out"):
+  //   "Dragoon/Dancer abilities don't consume uses, Dragoon abilities deal 5/10/15/20/30%
+  //   more damage at ability rank 1/2/3/4/5, Dragoon/Dancer abilities trigger 1 additional
+  //   time, [DEF and RES 25% Piercing (15s)], removed if user hasn't Crystal Force Mode"
+  // An effect it doesn't know, or a level other than p()'s and d()'s defaults, leaves it undecoded.
+  function decodeCbmH(statusKey, statusId, argsText) {
+    const listM = /^\{\s*effects\s*:\s*\[([\s\S]*)\]\s*\}$/.exec(argsText.trim());
+    if (!listM) return null;
+    const subjectOf = text => {
+      const elems = /anyElementIds\s*:\s*\[([^\]]+)\]/.exec(text);
+      if (elems) {
+        const keys = [...elems[1].matchAll(/ELEMENT_TYPE\.([A-Z_]+)/g)].map(m => m[1]);
+        return keys.length >= CBM_ALL_ELEMENTS.length ? 'Elemental' : keys.map(elementDisplayName).join('/');
+      }
+      const cats = /anyCategoryIds\s*:\s*\[([^\]]+)\]/.exec(text);
+      return cats ? [...cats[1].matchAll(/ABILITY_CATEGORY_ID\.([A-Z_]+)/g)].map(m => categoryDisplayName(m[1])).join('/') : null;
+    };
+    const found = {};
+    let chase = false;
+    for (const e of splitTopLevelArgs(listM[1])) {
+      const type = /\btype\s*:\s*\w+\.([A-Z_]+)/.exec(e)?.[1];
+      if (!type || found[type]) return null;
+      if (/^REGISTER_CHASE_ABILITY/.test(type)) { chase = true; continue; }
+      const subject = subjectOf(e);
+      if (type === 'NO_CONSUMPTION_ABILITY_NUM' && subject) found[type] = { subject };
+      else if (type === 'ABILITY_BOOST' && subject && /DAMAGE_FACTOR_MAP_TYPE\.MEDIUM\b/.test(e)) found[type] = { subject };
+      else if (type === 'REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE' && subject && /\brepeatNum\s*:\s*\d+/.test(e)) found[type] = { subject, repeat: Number(/\brepeatNum\s*:\s*(\d+)/.exec(e)[1]) };
+      else if (type === 'DEF_AND_MDEF_PENETRATION' && !/abilityCondition/.test(e) && /PENETRATION_FACTOR\.MEDIUM\b/.test(e)) found[type] = {};
+      else return null;
+    }
+    const free = found.NO_CONSUMPTION_ABILITY_NUM, boost = found.ABILITY_BOOST, seq = found.REGISTER_SEQ_ABILITY_WHEN_ABILITY_DONE;
+    const rank = 'deal 5/10/15/20/30% more damage at ability rank 1/2/3/4/5';
+    const clauses = [];
+    if (free && boost && free.subject === boost.subject) clauses.push(`${free.subject} abilities don't consume uses and ${rank}`);
+    else {
+      if (free) clauses.push(`${free.subject} abilities don't consume uses`);
+      if (boost) clauses.push(`${boost.subject} abilities ${rank}`);
+    }
+    if (seq?.repeat) clauses.push(`${seq.subject} abilities trigger ${seq.repeat} additional time${seq.repeat === 1 ? '' : 's'}`);
+    if (found.DEF_AND_MDEF_PENETRATION) clauses.push('[DEF and RES 25% Piercing (15s)]');
+    if (!clauses.length) return null;
+    clauses.push("removed if user hasn't Crystal Force Mode");
+    if (chase) {
+      const clause = cbmChaseClause(statusKey, statusId);
+      if (!clause) return null;
+      clauses.push(clause);
+    }
+    // The name as p() and d() write it.
+    const named = decodeCbmD(statusKey, statusId, '{}');
+    return { ...named, effects: clauses.join(', '), funcName: 'h (CBM)' };
   }
 
   // ─── Tactical Awoken Mode shared helpers ──────────────────────────────────────
@@ -905,35 +968,32 @@ export function createStatusDecoder() {
 
   // ─── decodeXr: Xr() — SS gauge cost reduction for a specific Soul Strike ──────
   // Xr(gauges, parentSaKey, soulStrikeIdKey)
-  //   gauges:        number of SS gauges to reduce cost by (e.g. 1)
-  //   parentSaKey:   v.ENHANCE_* key this status is tied to (duration condition)
-  //   soulStrikeIdKey: p.Conf.SOUL_STRIKE_ID_OF.KEY — the Soul Strike whose cost is reduced
+  //   gauges:          SB gauges the cost is reduced by (one gauge is 250 Soul Break Gauge points)
+  //   parentSaKey:     the status it's removed with (its USNET_WHEN_SPECIFIC_SA_UNSET duration)
+  //   soulStrikeIdKey: SOUL_STRIKE_ID_OF.KEY, the soul break whose cost is reduced
+  // In the Status tab's form (docs/decisions.md "Soul break cost reductions"): "Hour of Purpose SB
+  // Cost Reduction", "Reduces the soul break activation cost of Hour of Purpose by 250 Soul Break
+  // Gauge points, removed if the character hasn't [Arcane Dyad Empowered: Gordon]". The soul
+  // break's name is the Soul Breaks tab's, when the page has that tab (the Ability Parser and the
+  // batch do; the Status Decoder doesn't load it), and a placeholder otherwise.
   function decodeXr(statusKey, statusId, argsText) {
-    const args      = splitTopLevelArgs(argsText);
-    const gauges    = parseInt(args[0] ?? '1') || 1;
-    const ssKeyM    = (args[2] ?? '').match(/SOUL_STRIKE_ID_OF\.([A-Z_0-9]+)/);
-    const ssKeyName = ssKeyM ? ssKeyM[1] : null;
-    const ssId      = ssKeyName ? DB.abilityIdOf[ssKeyName] : null;
-    const ssName    = abilityDisplayName(ssId) ?? ssKeyName ?? '?';
-
-    // Derive a human-readable name from the status key
-    // e.g. REDUCE_CONSUME_POINT_SHIN_OUGI_FOR_GORDON → "Gordon"
-    const MINOR_WORDS = new Set(['of', 'the', 'a', 'an', 'for']);
-    const suffix    = statusKey.replace(/^REDUCE_CONSUME_POINT_/, '');
-    const charParts = suffix.split('_');
-    const commonName = 'Reduced SS Cost: ' + charParts.map((p, i) => {
-      const w = p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
-      return (i > 0 && MINOR_WORDS.has(w.toLowerCase())) ? w.toLowerCase() : w;
-    }).join(' ');
-
-    const gaugeStr = gauges === 1 ? '1 gauge' : `${gauges} gauges`;
-    const effects  = `Reduces SS gauge cost by ${gaugeStr} for [${ssName}]`;
-
+    const args   = splitTopLevelArgs(argsText);
+    const gauges = parseInt(args[0] ?? '1') || 1;
+    const ssKey  = (args[2] ?? '').match(/SOUL_STRIKE_ID_OF\.([A-Z_0-9]+)/)?.[1] ?? null;
+    const ssId   = ssKey ? DB.soulStrikeIdOf?.[ssKey] ?? null : null;
+    if (ssId == null) return null;
+    // A soul break's own row, not its "(Engaged)", "(Weapon Skill)" or "(Dual Shift)" one.
+    const rows   = (DB.sheetRows?.soul_breaks ?? []).filter(r => String(r.ID ?? '').trim() === String(ssId));
+    const row    = rows.find(r => !/\((Engaged|Weapon Skill|Dual Shift)\)\s*$/.test(r.Name ?? '')) ?? rows[0];
+    const ssName = row?.Name?.trim() || `<soul break ${ssId}>`;
+    const parentKey = (args[1] ?? '').match(/\.([A-Z][A-Z_0-9]+)\s*$/)?.[1] ?? null;
+    const parentId  = parentKey ? DB.statusAilmentsForward[parentKey] : null;
+    const parent    = parentId != null ? (DB.statusMap[parentId]?.commonName || titleCase(parentKey)) : null;
     return {
       id:              statusId,
       codedName:       statusKey,
-      commonName,
-      effects,
+      commonName:      `${ssName} SB Cost Reduction`,
+      effects:         `Reduces the soul break activation cost of ${ssName} by ${gauges * 250} Soul Break Gauge points${parent ? `, removed if the character hasn't [${parent}]` : ''}`,
       defaultDuration: '-',
       mndModifier:     '-',
       exclusiveStatus: '-',
@@ -1129,7 +1189,7 @@ export function createStatusDecoder() {
   function describeFromGameData(statusId) {
     if (!DB.game || !DB.sheetRows) return null;
     DB.game.describer ??= statusDescriber(DB.game, DB.sheetRows);
-    const described = DB.game.describer.describe(statusId, { followUpEffects });
+    const described = DB.game.describer.describe(statusId, { followUpEffects, abilityEffects });
     for (const id of described?.missingAbilities ?? []) missingAbilityIds.add(id);
     return described;
   }
@@ -1151,6 +1211,8 @@ export function createStatusDecoder() {
     { module: CBM_MODULE, fingerprint: /\.ABILITY_BOOST,damageFactorMapType:/, decode: decodeCbmP },
     // Crystal Force Mode: cast-time factor + no consumption.
     { module: CBM_MODULE, fingerprint: /\.INCREASE_CAST_TIME_FACTOR,castTimeFactor:\w+\.castTimeFactor,abilityCondition:\w+\},\{key:2,type:\w+\.NO_CONSUMPTION_ABILITY_NUM/, decode: decodeCbmD },
+    // Crystal Force Mode written out effect by effect: h({effects}).
+    { module: CBM_MODULE, fingerprint: /option\(\{effects:\[\]\},\w+\)/, decode: decodeCbmH },
     // Tactical Awoken Mode: chase ability (the plain variant, without battle-attack chases).
     { module: TAM_MODULE, fingerprint: /chaseAbilityId:\w+\.CHASE_ABILITY_FOR_[A-Z_]+,flightDuration:/, decode: decodeTamV },
     // Tactical Awoken Mode: DEF/RES piercing.
@@ -1178,12 +1240,15 @@ export function createStatusDecoder() {
   // MISSING_ABILITY, so the tools can link to adding them to the Other tab.
   // options.followUpEffects: { source: [Effects] } for follow-ups the Other tab doesn't
   // list, such as what a Soul Drive Mode casts (the Ability Parser has it from the paste).
-  let followUpEffects = null;
+  // options.abilityEffects: { abilityId: Effects } for abilities the Other tab doesn't have,
+  // such as a Tactical ATB chase whose grants a Status row writes out (also from the paste).
+  let followUpEffects = null, abilityEffects = null;
   function decodeStatus(statusKey, options = {}) {
     missingAbilityIds = new Set();
     followUpEffects = options.followUpEffects ?? null;
+    abilityEffects = options.abilityEffects ?? null;
     let result;
-    try { result = decodeStatusResult(statusKey); } finally { followUpEffects = null; }
+    try { result = decodeStatusResult(statusKey); } finally { followUpEffects = null; abilityEffects = null; }
     if (missingAbilityIds.size && `${result.commonName} ${result.effects}`.includes(MISSING_ABILITY)) {
       result.missingAbilities = [...missingAbilityIds];
     }
