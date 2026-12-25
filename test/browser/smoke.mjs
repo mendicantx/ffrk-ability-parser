@@ -126,6 +126,15 @@ try {
   const msg = await db.evaluate(text('load-msg'));
   check('dashboard loads sheets and battle.js', /rows across \d+ sheets/.test(msg), msg);
   check('dashboard lists only real sheets', !(await db.evaluate(`document.getElementById('sheets-area').innerHTML.includes('Last Refreshed At')`)));
+  check('dashboard offers the formatted battle.js download', await db.evaluate(`!!document.getElementById('download-battlejs')`));
+  // Formats in the Worker the button uses, without saving a file.
+  const formatted = await db.evaluate(`(async () => {
+    const { formatBattleJs } = await import('ffrk/battle_js_format');
+    const raw = await (await fetch('/data/battle_js')).text();
+    const out = await formatBattleJs(raw);
+    return { raw: raw.length, out: out.length, indented: out.includes('\\n    ') };
+  })()`);
+  check('dashboard formats battle.js in a Web Worker', formatted.out > formatted.raw && formatted.indented, JSON.stringify(formatted));
   check('dashboard has no script errors', db.errors.length === 0, db.errors.join(' | '));
   db.close();
 

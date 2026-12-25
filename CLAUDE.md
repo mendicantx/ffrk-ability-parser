@@ -98,7 +98,7 @@ Maps `action_id` → formula class name + named parameter list (e.g. `damageFact
 | `app/javascript/ffrk/battle_runtime.js` | Runs battle.js (Web Worker in the browser, `vm` under Node) and returns `{ conf, statusParams }` |
 | `app/javascript/ffrk/names.js` | Shared naming: realms, schools (SHOOTER is "Sharpshooter"), elements, character corrections (`CHAR_CORRECTIONS`), `titleCase` |
 | `app/javascript/ffrk/battle_js.js`, `server_data.js` | Constant extraction from battle.js text; `/data` fetch helpers |
-| `public/vendor/` | underscore 1.13.7, loaded only inside the battle.js Worker |
+| `public/vendor/` | underscore 1.13.7 (for the battle.js Worker) and js-beautify 1.15.4 (for the formatted battle.js download), each loaded only inside a Worker |
 | `docs/decisions.md` | Every rule about meanings, names and wording, with evidence |
 | `docs/refactor-backlog.md` | Stories, findings, open questions for the owner, release steps |
 | `.github/workflows/test.yml` | CI: Ruby, JavaScript and Python tests on every push |
@@ -110,7 +110,8 @@ Maps `action_id` → formula class name + named parameter list (e.g. `damageFact
 | `test/fixtures/snapshot/` | Gzipped copy of `data/` the tests run against |
 | `test/fixtures/golden/` | Saved output: `statuses.jsonl` (every status key) and `parser/<fixture>.{tsv,html}` |
 | `config/initializers/data_refresh.rb` | Loads the `data/` cache into `DataStore` on boot (no network) |
-| `app/views/dashboard/index.html.erb` | Collapsible sections per sheet + battle.js; js-beautify formats JS in browser |
+| `app/views/dashboard/index.html.erb` | Collapsible sections per sheet + battle.js, and the **Download formatted battle.js** button |
+| `app/javascript/ffrk/battle_js_format.js` | Formats battle.js with the vendored js-beautify in a Worker, byte-identical to the ffrk-js repository's copy |
 
 ## Common commands
 
@@ -167,7 +168,7 @@ node test/browser/smoke.mjs http://localhost:3000
 - **The Ability Parser** names statuses from the Status tab and falls back to the decoder engine. Statuses without a Status-tab row are underlined in the previews and listed in a "Not on the Status tab" section, each with its paste-ready row and the existing status it goes after (the tab is kept in ascending ID order and rows are added one at a time).
 - **`<ability missing from Other Tab>` is a link.** The decoder records the IDs it shows as the placeholder (`missingAbilities` on `decodeStatus`'s result). The Status Decoder links the placeholder to `/ability_parser?ability=<id>&status=<id>`. There the parser asks for the JSON of the soul break that grants the status and points at the ability's Other-tab row. In the parser's "Not on the Status tab" list, the link jumps to that row when the paste has it. Soul Drive modes have no ID to link: the game doesn't say which ability they cast.
 - Second Soul Breaks rows under the same ID — a Tactical soul break's "(Weapon Skill)" and a Dual Awoken soul break's "(Dual Shift)" — come from `SECOND_ROWS` in `ability_parser.js`, with `-ws` / `-ds` on-page ids.
-- The dashboard formats battle.js in the browser using js-beautify (CDN) on first expand of the `<details>` element.
+- The dashboard's **Download formatted battle.js** formats the cached battle.js in the browser (a Worker running `public/vendor/js-beautify-1.15.4.js` with default options) and saves it as `battle.js`. That is the same file the ffrk-js repository stores; `test/js/battle-js-format.test.mjs` pins the output.
 
 ## Production
 

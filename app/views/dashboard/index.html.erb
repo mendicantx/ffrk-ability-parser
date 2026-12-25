@@ -12,6 +12,7 @@
 <script type="module">
 import { extractConstantMap } from 'ffrk/battle_js';
 import { splitSheetsResponse } from 'ffrk/server_data';
+import { formatBattleJs } from 'ffrk/battle_js_format';
 
 // ── Render sheet tabs ────────────────────────────────────────────────────────
 function renderSheets(sheetData) {
@@ -132,7 +133,35 @@ function renderBattleJs(jsText) {
       <p class="text-secondary fst-italic mt-2" style="font-size:13px">
         Raw JS is served at <a href="/data/battle_js">/data/battle_js</a>.
       </p>
-    </details>`;
+    </details>
+    <div class="d-flex align-items-baseline gap-2 mb-2">
+      <button type="button" id="download-battlejs" class="btn btn-sm btn-outline-secondary">Download formatted battle.js</button>
+      <small id="download-battlejs-msg" class="text-secondary">Formatted with js-beautify 1.15.4, as in the ffrk-js repository.</small>
+    </div>`;
+  document.getElementById('download-battlejs').addEventListener('click', () => downloadFormatted(jsText));
+}
+
+// Formats battle.js and saves it as battle.js.
+async function downloadFormatted(jsText) {
+  const button = document.getElementById('download-battlejs');
+  const msg = document.getElementById('download-battlejs-msg');
+  button.disabled = true;
+  msg.textContent = 'Formatting…';
+  try {
+    const formatted = await formatBattleJs(jsText);
+    const url = URL.createObjectURL(new Blob([formatted], { type: 'text/javascript' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'battle.js' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    msg.textContent = `Saved battle.js (${formatted.length.toLocaleString()} chars).`;
+  } catch (e) {
+    msg.textContent = 'Formatting failed: ' + e.message;
+    msg.className = 'text-danger';
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ── Boot ─────────────────────────────────────────────────────────────────────
