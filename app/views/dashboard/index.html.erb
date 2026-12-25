@@ -11,7 +11,7 @@
 
 <script type="module">
 import { extractConstantMap } from 'ffrk/battle_js';
-import { splitSheetsResponse } from 'ffrk/server_data';
+import { refreshServerData, splitSheetsResponse } from 'ffrk/server_data';
 import { formatBattleJs } from 'ffrk/battle_js_format';
 
 // ── Render sheet tabs ────────────────────────────────────────────────────────
@@ -123,7 +123,10 @@ function renderComparison(statusMap, statusRows) {
 }
 
 // ── Render battle.js section ─────────────────────────────────────────────────
-function renderBattleJs(jsText) {
+function renderBattleJs(jsText, lastRefreshedAt) {
+  const refreshed = lastRefreshedAt
+    ? new Date(lastRefreshedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'never';
   document.getElementById('battlejs-area').innerHTML = `
     <details class="mb-2">
       <summary class="user-select-none fw-semibold py-1">
@@ -134,11 +137,28 @@ function renderBattleJs(jsText) {
         Raw JS is served at <a href="/data/battle_js">/data/battle_js</a>.
       </p>
     </details>
-    <div class="d-flex align-items-baseline gap-2 mb-2">
-      <button type="button" id="download-battlejs" class="btn btn-sm btn-outline-secondary">Download formatted battle.js</button>
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+      <button type="button" id="download-battlejs" class="btn btn-sm btn-outline-secondary">Download formatted battle.js (refreshed ${refreshed})</button>
+      <button type="button" id="refresh-btn" class="btn btn-sm btn-outline-secondary" title="Re-fetch the sheets and battle.js on the server, then reload this page">Refresh data</button>
       <small id="download-battlejs-msg" class="text-secondary">Formatted with js-beautify 1.15.4, as in the ffrk-js repository.</small>
     </div>`;
   document.getElementById('download-battlejs').addEventListener('click', () => downloadFormatted(jsText));
+  document.getElementById('refresh-btn').addEventListener('click', refreshAndReload);
+}
+
+// Asks the server to re-fetch the sheets and battle.js (rate-limited server-side), then
+// reloads the page so the download and the tables use the new data.
+async function refreshAndReload() {
+  const button = document.getElementById('refresh-btn');
+  const msg = document.getElementById('download-battlejs-msg');
+  button.disabled = true;
+  msg.className = 'text-secondary';
+  msg.textContent = 'Refreshing on the server…';
+  const error = await refreshServerData();
+  if (!error) { location.reload(); return; }
+  msg.textContent = error;
+  msg.className = 'text-danger';
+  button.disabled = false;
 }
 
 // Formats battle.js and saves it as battle.js.
@@ -146,6 +166,7 @@ async function downloadFormatted(jsText) {
   const button = document.getElementById('download-battlejs');
   const msg = document.getElementById('download-battlejs-msg');
   button.disabled = true;
+  msg.className = 'text-secondary';
   msg.textContent = 'Formatting…';
   try {
     const formatted = await formatBattleJs(jsText);
@@ -175,11 +196,11 @@ async function downloadFormatted(jsText) {
     if (!sheetResp.ok) throw new Error(`sheet_data HTTP ${sheetResp.status}`);
     if (!jsResp.ok)    throw new Error(`battle_js HTTP ${jsResp.status}`);
 
-    const { sheets: sheetData } = splitSheetsResponse(await sheetResp.json());
+    const { sheets: sheetData, lastRefreshedAt } = splitSheetsResponse(await sheetResp.json());
     const jsText    = await jsResp.text();
 
     renderSheets(sheetData);
-    renderBattleJs(jsText);
+    renderBattleJs(jsText, lastRefreshedAt);
 
     const statusMap = extractConstantMap(jsText, 'STATUS_AILMENTS_TYPE');
     renderComparison(statusMap, sheetData.status ?? []);
