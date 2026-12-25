@@ -110,7 +110,7 @@ Maps `action_id` → formula class name + named parameter list (e.g. `damageFact
 | `test/fixtures/snapshot/` | Gzipped copy of `data/` the tests run against |
 | `test/fixtures/golden/` | Saved output: `statuses.jsonl` (every status key) and `parser/<fixture>.{tsv,html}` |
 | `config/initializers/data_refresh.rb` | Loads the `data/` cache into `DataStore` on boot (no network) |
-| `app/views/dashboard/index.html.erb` | Collapsible sections per sheet + battle.js, and the **Download formatted battle.js** button |
+| `app/views/dashboard/index.html.erb` | Collapsible sections per sheet + battle.js, the **Download formatted battle.js** button (labelled with the last refresh time) and **Refresh data** |
 | `app/javascript/ffrk/battle_js_format.js` | Formats battle.js with the vendored js-beautify in a Worker, byte-identical to the ffrk-js repository's copy |
 
 ## Common commands
@@ -168,7 +168,7 @@ node test/browser/smoke.mjs http://localhost:3000
 - **The Ability Parser** names statuses from the Status tab and falls back to the decoder engine. Statuses without a Status-tab row are underlined in the previews and listed in a "Not on the Status tab" section, each with its paste-ready row and the existing status it goes after (the tab is kept in ascending ID order and rows are added one at a time).
 - **`<ability missing from Other Tab>` is a link.** The decoder records the IDs it shows as the placeholder (`missingAbilities` on `decodeStatus`'s result). The Status Decoder links the placeholder to `/ability_parser?ability=<id>&status=<id>`. There the parser asks for the JSON of the soul break that grants the status and points at the ability's Other-tab row. In the parser's "Not on the Status tab" list, the link jumps to that row when the paste has it. Soul Drive modes have no ID to link: the game doesn't say which ability they cast.
 - Second Soul Breaks rows under the same ID — a Tactical soul break's "(Weapon Skill)" and a Dual Awoken soul break's "(Dual Shift)" — come from `SECOND_ROWS` in `ability_parser.js`, with `-ws` / `-ds` on-page ids.
-- The dashboard's **Download formatted battle.js** formats the cached battle.js in the browser (a Worker running `public/vendor/js-beautify-1.15.4.js` with default options) and saves it as `battle.js`. That is the same file the ffrk-js repository stores; `test/js/battle-js-format.test.mjs` pins the output.
+- The dashboard's **Download formatted battle.js** (its label gives the last full refresh time; **Refresh data** beside it re-fetches and reloads the page) formats the cached battle.js in the browser (a Worker running `public/vendor/js-beautify-1.15.4.js` with default options) and saves it as `battle.js`. That is the same file the ffrk-js repository stores; `test/js/battle-js-format.test.mjs` pins the output.
 
 ## Production
 

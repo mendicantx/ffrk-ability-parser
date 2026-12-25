@@ -126,7 +126,9 @@ try {
   const msg = await db.evaluate(text('load-msg'));
   check('dashboard loads sheets and battle.js', /rows across \d+ sheets/.test(msg), msg);
   check('dashboard lists only real sheets', !(await db.evaluate(`document.getElementById('sheets-area').innerHTML.includes('Last Refreshed At')`)));
-  check('dashboard offers the formatted battle.js download', await db.evaluate(`!!document.getElementById('download-battlejs')`));
+  const downloadLabel = await db.evaluate(text('download-battlejs'));
+  check('dashboard offers the formatted battle.js download with its refresh date', /refreshed .*\d{4}/.test(downloadLabel), downloadLabel);
+  check('dashboard has a Refresh data button', await db.evaluate(`!!document.getElementById('refresh-btn')`));
   // Formats in the Worker the button uses, without saving a file.
   const formatted = await db.evaluate(`(async () => {
     const { formatBattleJs } = await import('ffrk/battle_js_format');
