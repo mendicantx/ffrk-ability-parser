@@ -75,7 +75,7 @@ Maps `action_id` → formula class name + named parameter list (e.g. `damageFact
 
 ### Other sources
 
-- `BATTLE_JS_URL` — `https://dff.sp.mbga.jp/dff/static/js/event/challenge/battle.js`
+- `BATTLE_JS_URL` — `https://dff.sp.mbga.jp/dff/static/js/battle.js`
   Dean Edwards p,a,c,k,e,r packed JavaScript, unpacked to a raw JS string (AMD module code). The unpacked text is byte-identical to what a browser's `eval` produces, so it can be executed.
 
 ## Key files

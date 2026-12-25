@@ -40,6 +40,20 @@ Level 1 omits the number: `[Attach Holy with Secondary Stacking]`
 Tier values used for different soul strike categories:
 - `XSB` — Extra Zetsugi (soul_strike_category_id: 27, ExtraZetsugiAction)
 - `CASB` — Crystal Awakening (Crystal Force abilities)
+- `ESB` — Eternal (soul_strike_category_id: 28 `ETERNAL_SHINGI`, EternalShingiAction, action 244). The owner chose the label on 2026-12-25, when the type appeared in battle.js and before the Soul Breaks tab had a row for one. `test/js/parser.tiers.test.mjs` accepts it as an approved label until the tab uses it.
+
+### Eternal soul breaks (ESB), action 244
+Added to battle.js in the 2026-12-25 maintenance. The game's `EternalShingiAction` reads these args (`ACTION_ARG_SUPPLEMENTS` fills them in, because the Action Args sheet has no row for 244 yet):
+
+| Arg | Name | Meaning |
+|---|---|---|
+| arg1 | `wrappedAbilityId` | The ability the soul break casts |
+| arg2 | `eternalOpeningAbilityId` | Cast automatically at the start of battle |
+| arg3 | `eternalForceStatusAilmentsId` | The user's Eternal Force: Alpha (300000), Beta (300001), Gamma (300002) or Omega (300003) |
+| arg4, arg5 | `eternalAttackAbilityId`, `eternalAttackAbilityMaxNum` | Replaces the Attack command, usable arg5 times |
+| arg6, arg7 | `eternalDefenseAbilityId`, `eternalDefenseAbilityMaxNum` | Replaces the Defend command, usable arg7 times |
+
+The soul break's JSON also carries an `eternal_shingi_info` block with `force_self_description`, `force_party_description` and `boost_description`. How these go on the sheet (Soul Breaks rows, Other tab, or a new tab as Extra got) is open until the owner has an Eternal soul break's JSON.
 
 ### SB Ver
 On the Soul Breaks tab, SB Ver is usually a formula that works itself out (owner, 2026-10-27). The Ability Parser's copyable Soul Breaks row leaves that cell blank. Pasting a blank cell clears what's under it, so after pasting, fill the formula back into SB Ver, for example by copying it down from the row above. The preview table still shows the parser's value for reference. The Crystal Commands and Extra rows keep their SB Ver value.

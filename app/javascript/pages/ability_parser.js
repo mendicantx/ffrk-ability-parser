@@ -306,6 +306,16 @@ const ACTION_ARG_SUPPLEMENTS = {
   226: { arg1: 'relatedAbilityId' },
   // 239 — MasterShingiAction: arg2 is the follow-up cast when Master Mode ends ("North Star: …")
   239: { arg2: 'masterFinishAbilityId' },
+  // 244 — EternalShingiAction (Eternal Soul Break). Names from battle.js's action table
+  // (eternalOpeningAbilityArg … eternalDefenseAbilityMaxNumArg); arg1 is the ability it
+  // wraps (EternalShingiAction.getWrappedAbilityId). The opening ability casts at battle
+  // start and grants the Eternal Force (arg3); the attack and defense abilities replace
+  // the Attack and Defend panels, each usable arg5 / arg7 times.
+  244: {
+    arg1: 'wrappedAbilityId', arg2: 'eternalOpeningAbilityId', arg3: 'eternalForceStatusAilmentsId',
+    arg4: 'eternalAttackAbilityId', arg5: 'eternalAttackAbilityMaxNum',
+    arg6: 'eternalDefenseAbilityId', arg7: 'eternalDefenseAbilityMaxNum',
+  },
 };
 
 function getActionFormula(actionId) {
@@ -738,6 +748,18 @@ function parseAbility(ability, allAbilities, parsedSet) {
         case 'synchroAbilityId2':
           if (numVal > 0) result.props.synchroAbility2 = numVal;
           break;
+        case 'eternalAttackAbilityMaxNum':
+        case 'eternalDefenseAbilityMaxNum':
+          if (numVal > 0) result.props[argType] = numVal;
+          break;
+        case 'eternalForceStatusAilmentsId': {
+          // The Eternal Force (Alpha, Beta, Gamma or Omega) the soul break's user gets.
+          if (numVal > 0) {
+            const statuses = resolveStatuses([numVal]);
+            result.statuses.push(...statuses.map(s => ({ ...s, target: 'SELF' })));
+          }
+          break;
+        }
         case 'burstAbilityArgs':
         case '_getFirstAbilityId':   // ComboAction (CSB, 184): the ability the chain wraps
         case 'wrappedAbilityId':
@@ -747,6 +769,9 @@ function parseAbility(ability, allAbilities, parsedSet) {
         case 'soulDriveChaseAbilityId': // LimitBreakSoulDriveAction (240): what Soul Drive Mode casts
         case 'weaponSkillAbilityId':
         case 'repeatSkillAbilityId':
+        case 'eternalOpeningAbilityId':  // EternalShingiAction (244): cast at battle start
+        case 'eternalAttackAbilityId':   // EternalShingiAction (244): replaces Attack
+        case 'eternalDefenseAbilityId':  // EternalShingiAction (244): replaces Defend
         case 'abilityId': {
           if (numVal > 0) {
             const sub = allAbilities.find(a => a.ability_id == rawVal);
@@ -2447,6 +2472,7 @@ const SOUL_STRIKE_TIER = {
   25: 'TASB',                // 25 TACTICAL_AWAKE
   26: 'Buster',              // 26 BUSTER_SHINGI
   27: 'XSB',                 // 27 EXTRA_ZETSUGI
+  28: 'ESB',                 // 28 ETERNAL_SHINGI (Eternal; owner's label, no sheet row yet)
 };
 
 // Sub-abilities listed as a second Soul Breaks row under their soul break's ID.
