@@ -7,6 +7,10 @@ import { loadPage, snapshot } from './harness.mjs';
 
 const { extractConstantMap } = await import('ffrk/battle_js');
 
+// Labels the owner chose for a new category before the Soul Breaks tab has a row for it
+// (docs/decisions.md "Soul Breaks sheet Tier column"). Remove one once the tab uses it.
+const APPROVED_BEFORE_SHEET = new Set(['ESB']);
+
 test('every soul strike category in battle.js has a Tier label the sheet uses', async () => {
   const { battleJs, sheets } = snapshot();
   const categories = extractConstantMap(battleJs, 'SOUL_STRIKE_CATEGORY');
@@ -18,6 +22,7 @@ test('every soul strike category in battle.js has a Tier label the sheet uses', 
 
   for (const [key, id] of Object.entries(categories)) {
     assert.ok(tiers[id], `soul strike category ${id} (${key}) has no label in SOUL_STRIKE_TIER`);
-    assert.ok(sheetTiers.has(tiers[id]), `category ${id} (${key}) is labelled "${tiers[id]}", which the Soul Breaks tab never uses`);
+    assert.ok(sheetTiers.has(tiers[id]) || APPROVED_BEFORE_SHEET.has(tiers[id]),
+      `category ${id} (${key}) is labelled "${tiers[id]}", which the Soul Breaks tab never uses`);
   }
 });
